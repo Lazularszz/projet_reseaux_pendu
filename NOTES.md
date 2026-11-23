@@ -14,11 +14,16 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   et `apresCoup`, vainqueur, forfait via `apresExpiration` et `terminer`). Le code de partie
   aléatoire et `rejoindrePartieParCode` sont dans `GestionnaireParties`.
 - **Notifications à l'adversaire** : `Session.setEcouteur`, avec une file d'envoi par connexion
-  côté serveur (une notification ne doit jamais écrire sur une socket pendant que la partie
+  côté serveur (une notification ne doit jamais écrire sur un socket pendant que la partie
   est verrouillée).
 - **Idempotence** : `Session.executerUneFois`, appelée par `ClientHandler` pour `LETTER`, `WORD` et `SAVE`.
 - **Mot entier** (`WORD`) : `Partie.proposerMot`, qui réutilise les mêmes points d'extension
   que `proposerLettre`.
+- **Test réseau** : serveur lancé depuis le jar sur un PC, partie à deux, jouée de bout en bout
+  depuis un second PC, sur un partage de connexion de téléphone (réseau prévu pour la démo).
+  Sur eduroam, la connexion échoue (isolation des clients Wi-Fi probable). 
+- **IPv4 et IPv6** : le serveur écoute sur toutes les adresses de la machine ; testé en local
+  (`127.0.0.1`, `::1`) et entre deux PC en IPv4 et en IPv6 (adresse globale).
 
 ## Restant à faire
 
@@ -31,15 +36,6 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - Interface graphique : le contrôleur ne gère pour l'instant que le solo.
 - Après un `RESUME`, le client ne renvoie pas encore la dernière requête sans réponse (section 8
   du protocole). Le serveur gère déjà l'idempotence : il ne manque que ce rejeu côté client.
-- **Test sur le réseau réel (eduroam, salle de TP)** : le serveur a été testé en local 
-  (`localhost`, IPv4 et IPv6) mais pas encore entre deux machines sur le réseau de la démo. 
-  Risques : isolation des clients Wi-Fi, pare-feu Windows (réseau « Public »), adresse IP 
-  qui change selon le réseau. À faire sur place : relever l'IP du serveur (`ipconfig`), 
-  tester avec `Test-NetConnection <ip> -Port 5000` depuis l'autre machine, puis lancer 
-  le client avec le jar 
-  (`java -cp pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole <ip> 5000 <pseudo>`). 
-  Plan B si eduroam bloque : partage de connexion d'un téléphone. En dernier recours, démo en local 
-  avec plusieurs clients sur la même machine.
 
 ## Limites connues
 
