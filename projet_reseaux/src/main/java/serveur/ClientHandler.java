@@ -3,16 +3,10 @@ package serveur;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import metier.Joueur;
-import metier.Partie;
-import metier.PartieMulti;
-import metier.Session;
+import metier.*;
 import metier.enums.EtatPartie;
 import metier.enums.ResultatCoup;
-import metier.exceptions.InvalidLetterException;
-import metier.exceptions.InvalidStateException;
-import metier.exceptions.PenduException;
-import metier.exceptions.PlayerNotAllowedException;
+import metier.exceptions.*;
 import protocole.exceptions.InvalidMessageException;
 import protocole.Codec;
 import protocole.Framing;
@@ -25,6 +19,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.Socket;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -119,12 +114,27 @@ public class ClientHandler implements Runnable {
 
     // ===== Requêtes =====
 
-    private void hello(Message m) {
+    private void authentifier(Message m) {
         if (joueur != null) {
-            throw new InvalidStateException("HELLO déjà effectué sur cette connexion");
+            throw new InvalidStateException("Déjà authentifié sur cette connexion");
         }
-        joueur = new Joueur(m.texte("pseudonym"));
-        envoyer(Message.welcome(joueur.getPseudonyme()));
+        String pseudo = m.texte("pseudonym");
+        String mdp = m.texte("password");
+        GestionnaireComptes comptes = serveur.getComptes();
+        try {
+            joueur = m.getType().equals(TypeMessage.REGISTER)
+                    ? comptes.inscrire(pseudo, mdp)
+                    : comptes.authentifier(pseudo, mdp);
+        } catch (AuthFailedException e) {
+            echecsAuth++;
+            try { Thread.sleep(300L * echecsAuth); } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+            throw e;   // devient ERROR AUTH_FAILED
+        }
+        List<String> reprenables = serveur.getGestionnaire().sessionsReprenables(joueur).stream()
+                .map(Session::getIdentifiant).toList();
+        envoyer(Message.welcome(joueur.getPseudonyme(), reprenables));
     }
 
     private void nouvellePartie(Message m) {

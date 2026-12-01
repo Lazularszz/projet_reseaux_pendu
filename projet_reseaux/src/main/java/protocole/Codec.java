@@ -84,7 +84,7 @@ public final class Codec {
     // Champs obligatoires de chaque requête (section 4.1 de PROTOCOLE.md)
     private static void validerRequete(Message m) {
         switch (m.getType()) {
-            case TypeMessage.HELLO -> {
+            case TypeMessage.REGISTER -> {
                 String pseudo = m.texte("pseudonym");
                 if (pseudo == null || pseudo.isBlank() || pseudo.length() > PSEUDO_MAX) {
                     throw new InvalidMessageException(

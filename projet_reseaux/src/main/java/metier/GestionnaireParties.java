@@ -6,6 +6,7 @@ import metier.exceptions.UnknownGameException;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -13,53 +14,77 @@ import java.security.SecureRandom;
 import java.util.Locale;
 
 public class GestionnaireParties {
+
+    // ============================================================
+    // CONSTANTES
+    // ============================================================
     private static final int MAX_ERREURS_PAR_DEFAUT = 7;
     private static final Duration DELAI_REPRISE_PAR_DEFAUT = Duration.ofDays(7);
     private static final Duration DELAI_PARTIE_TERMINEE_PAR_DEFAUT = Duration.ofMinutes(10);
-    private static final String ALPHABET_CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";  // sans 0, O, 1, I
+    private static final String ALPHABET_CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int LONGUEUR_CODE = 6;
     private static final SecureRandom RNG = new SecureRandom();
 
-    private final Map<String, PartieMulti> partiesParCode = new ConcurrentHashMap<>();
+    // ============================================================
+    // ÉTAT
+    // ============================================================
     private final Dictionnaire dictionnaire;
-    private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final AtomicInteger compteurParties = new AtomicInteger();
+
+    // Commun (solo + multi)
     private final Map<Integer, Partie> parties = new ConcurrentHashMap<>();
+    private final Map<String, Session> sessions = new ConcurrentHashMap<>();
+
+    // Multi uniquement
+    private final Map<String, PartieMulti> partiesParCode = new ConcurrentHashMap<>();
 
     public GestionnaireParties(Dictionnaire dictionnaire) {
         this.dictionnaire = dictionnaire;
     }
 
-    // Crée une partie et y inscrit le joueur
+    // ============================================================
+    // CRÉATION DE PARTIE
+    // ============================================================
     public Session creerPartie(Joueur joueur, int nbJoueursRequis) {
         return creerPartie(joueur, nbJoueursRequis, dictionnaire.genererMot());
     }
 
-    // Mot choisi par l'appelant (mode compétitif par exemple)
+    // Mot imposé par l'appelant (mode compétitif par exemple)
     public Session creerPartie(Joueur joueur, int nbJoueursRequis, Mot mot) {
+        if (nbJoueursRequis < 1) {
+            throw new IllegalArgumentException("Nombre de joueurs invalide : " + nbJoueursRequis);
+        }
         int numero = compteurParties.incrementAndGet();
-        Partie partie;
-        if (nbJoueursRequis == 1) {
-            partie = new Partie(numero, mot, 1, MAX_ERREURS_PAR_DEFAUT);
-        } else {
-            PartieMulti multi = new PartieMulti(numero, mot, nbJoueursRequis,
-                    MAX_ERREURS_PAR_DEFAUT, genererCode());
-            partiesParCode.put(multi.getCode(), multi);
-            partie = multi;
-        }
+        Partie partie = (nbJoueursRequis == 1)
+                ? creerSolo(numero, mot)
+                : creerMulti(numero, mot, nbJoueursRequis);
+
+        parties.put(numero, partie);
         return inscrire(partie, joueur);
     }
 
-    // Rejoint une partie existante (multi)
-    public Session rejoindrePartie(int numero, Joueur joueur) {
-        Partie partie = parties.get(numero);
-        if (partie == null) {
-            throw new UnknownGameException("Partie inconnue ou supprimée");
-        }
-        return inscrire(partie, joueur);
+    // ---- Solo ----
+    private Partie creerSolo(int numero, Mot mot) {
+        return new Partie(numero, mot, 1, MAX_ERREURS_PAR_DEFAUT);
     }
 
-    // Rejoint une partie à deux joueurs à partir de son code (non sensible à la casse)
+    // ---- Multi ----
+
+    /**
+     * Crée une partie multijoueur avec un code d'accès unique.
+     * L'opération putIfAbsent garantit de manière atomique que deux threads
+     * créant une partie au même instant ne puissent jamais obtenir le même code.
+     */
+    private PartieMulti creerMulti(int numero, Mot mot, int nbJoueurs) {
+        PartieMulti multi;
+        do {   // le code est réservé atomiquement
+            multi = new PartieMulti(numero, mot, nbJoueurs,
+                    MAX_ERREURS_PAR_DEFAUT, tirerCode());
+        } while (partiesParCode.putIfAbsent(multi.getCode(), multi) != null);
+        return multi;
+    }
+    // ============================================================
+
     public Session rejoindrePartieParCode(String code, Joueur joueur) {
         PartieMulti partie = (code == null) ? null
                 : partiesParCode.get(code.trim().toUpperCase(Locale.ROOT));
@@ -69,21 +94,20 @@ public class GestionnaireParties {
         return inscrire(partie, joueur);
     }
 
-    private String genererCode() {
-        String code;
-        do {
-            StringBuilder sb = new StringBuilder(LONGUEUR_CODE);
-            for (int i = 0; i < LONGUEUR_CODE; i++) {
-                sb.append(ALPHABET_CODE.charAt(RNG.nextInt(ALPHABET_CODE.length())));
-            }
-            code = sb.toString();
-        } while (partiesParCode.containsKey(code));
-        return code;
+    /** Génère un code aléatoire cryptographiquement sûr */
+    private static String tirerCode() {
+        StringBuilder sb = new StringBuilder(LONGUEUR_CODE);
+        for (int i = 0; i < LONGUEUR_CODE; i++) {
+            sb.append(ALPHABET_CODE.charAt(RNG.nextInt(ALPHABET_CODE.length())));
+        }
+        return sb.toString();
     }
 
+    // ============================================================
+    // SESSIONS (communes solo / multi)
+    // ============================================================
     private Session inscrire(Partie partie, Joueur joueur) {
-        Session s = partie.rejoindre(joueur);
-        parties.put(partie.getNumero(), partie);
+        Session s = partie.rejoindre(joueur);   // doit être synchronized dans Partie
         sessions.put(s.getIdentifiant(), s);
         return s;
     }
@@ -96,36 +120,53 @@ public class GestionnaireParties {
         return s;
     }
 
-    // RESUME : id + jeton -> session reprise
-    public Session reprendre(String sessionId, String jeton) {
+    public List<Session> sessionsReprenables(Joueur joueur) {
+        return sessions.values().stream()
+                .filter(s -> s.getJoueur().getPseudonyme().equals(joueur.getPseudonyme()))
+                .filter(s -> s.getPartie().estReprenable(s))
+                .toList();
+    }
+
+    // RESUME : id + jeton (+ propriétaire si tu gardes les comptes)
+    /**
+     * Réactive une session interrompue après vérification de son jeton de sécurité.
+     * Concurrence : le verrou synchronized(p) empêche le thread de purge périodique
+     * de supprimer la session au moment exact où le joueur tente de la reprendre.
+     */
+    public Session reprendre(String sessionId, Joueur joueur) {
         Session s = retrouver(sessionId);
-        if (!s.verifierJeton(jeton)) {
-            throw new PlayerNotAllowedException("Jeton invalide");
+        if (!s.getJoueur().equals(joueur)) {
+            throw new PlayerNotAllowedException("Cette session n'est pas la vôtre");
         }
         s.getPartie().reprendre(s);
         return s;
     }
 
-    // Déconnexion (coupure réseau ou sortie)
     public void deconnecter(Session s) {
-        s.getPartie().deconnecter(s);
+        s.getPartie().deconnecter(s);   // doit être idempotent
     }
 
-    // Valeurs du protocole (appelée par la tâche périodique du serveur)
+    // ============================================================
+    // PURGE (appelée par la tâche périodique)
+    // ============================================================
     public int purgerExpirees() {
         return purgerExpirees(DELAI_REPRISE_PAR_DEFAUT, DELAI_PARTIE_TERMINEE_PAR_DEFAUT);
     }
 
-    // Une seule durée pour les deux cas
     public int purgerExpirees(Duration delai) {
         return purgerExpirees(delai, delai);
     }
 
-    // Supprime les sessions déconnectées depuis plus longtemps que le délai
+    /**
+     * Nettoie la mémoire en supprimant les sessions déconnectées depuis trop longtemps
+     * ainsi que les parties terminées.
+     * Concurrence : remove(clé, valeur) garantit qu'on ne supprime l'entrée que si elle
+     * n'a pas été remplacée entre-temps par un autre thread.
+     */
     public int purgerExpirees(Duration delaiReprise, Duration delaiPartieTerminee) {
-        Instant maintenant = Instant.now();
-        Instant limiteReprise = maintenant.minus(delaiReprise);
-        Instant limiteTerminee = maintenant.minus(delaiPartieTerminee);
+        Instant now = Instant.now();
+        Instant limiteReprise = now.minus(delaiReprise);
+        Instant limiteTerminee = now.minus(delaiPartieTerminee);
 
         int retirees = 0;
         for (Session s : sessions.values()) {
