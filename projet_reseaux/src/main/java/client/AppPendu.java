@@ -16,6 +16,7 @@ public class AppPendu extends Application {
     private static final int PORT_PAR_DEFAUT = 5000;
     private static final String PSEUDONYME_PAR_DEFAUT = "Joueur";
 
+
     @Override
     public void start(Stage stage) throws IOException {
         JeuController controleur = new JeuController();
