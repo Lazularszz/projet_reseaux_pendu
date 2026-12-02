@@ -1,8 +1,11 @@
 package protocole;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.util.List;
 
 // Message du protocole : type, request_id (facultatif), session_id (facultatif), payload (objet JSON).
 public final class Message {
@@ -37,10 +40,12 @@ public final class Message {
 
     // ===== Construction de messages =====
 
-    public static Message welcome(String pseudonyme) {
+    public static Message welcome(Long requestId, String pseudonyme, List<String> reprenables) {
         ObjectNode p = JsonNodeFactory.instance.objectNode();
         p.put("pseudonym", pseudonyme);
-        return new Message(TypeMessage.WELCOME, null, null, p);
+        ArrayNode a = p.putArray("resumable");
+        reprenables.forEach(a::add);
+        return new Message(TypeMessage.WELCOME, requestId, null, p);
     }
 
     public static Message erreur(Long requestId, String code, String message) {
@@ -52,9 +57,9 @@ public final class Message {
 
     @Override
     public String toString() {
-        // Jamais de jeton dans les logs
+        // Jamais de mot de passe dans les logs
         ObjectNode p = payload.deepCopy();
-        if (p.has("token")) p.put("token", "***");
+        if (p.has("password")) p.put("password", "***");
         return type + "[req=" + requestId + ", session=" + sessionId + ", " + p + "]";
     }
 }

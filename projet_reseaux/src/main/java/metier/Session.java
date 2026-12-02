@@ -12,17 +12,16 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public class Session {
-    private static final SecureRandom RNG = new SecureRandom();
     private static final int NB_REPONSES_MEMORISEES = 20;
 
     private final String identifiant;
-    private final String jeton;
     private final Joueur joueur;
     private final Partie partie;
     private volatile boolean connecte;
     private volatile Instant deconnecteDepuis;      // null tant que le joueur est connecté
     private volatile boolean expiree;
     private volatile Consumer<Partie> ecouteur = p -> { };
+    private long dernierRequestId = 0;              // protégé par synchronized
     private final Map<Long, Object> reponses = new LinkedHashMap<>() {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Long, Object> eldest) {
@@ -30,64 +29,21 @@ public class Session {
         }
     };
 
-    // Accès restreint au package metier : seule Partie doit l'appeler.
     /* package-private */ Session(Joueur joueur, Partie partie) {
-        this.identifiant = UUID.randomUUID().toString();
-        this.jeton = genererJeton();
+        this.identifiant = UUID.randomUUID().toString();   // aléatoire, 122 bits
         this.joueur = joueur;
         this.partie = partie;
         this.connecte = true;
     }
 
-    public String getIdentifiant() {
-        return this.identifiant;
-    }
+    public String getIdentifiant() { return identifiant; }
+    public Joueur getJoueur() { return joueur; }
+    public Partie getPartie() { return partie; }
+    public boolean estConnectee() { return connecte; }
+    public Instant getDeconnecteDepuis() { return deconnecteDepuis; }
+    public boolean estExpiree() { return expiree; }
 
-    // À n'envoyer qu'au propriétaire, à la création de la session.
-    // Jamais dans un STATE, jamais dans les logs.
-    public String getJeton() {
-        return this.jeton;
-    }
-
-    public Joueur getJoueur() {
-        return joueur;
-    }
-
-    public Partie getPartie() {
-        return partie;
-    }
-
-    public boolean estConnectee() {
-        return connecte;
-    }
-
-    public Instant getDeconnecteDepuis() {
-        return deconnecteDepuis;
-    }
-
-    public boolean estExpiree() {
-        return expiree;
-    }
-
-    /* package-private */ void marquerExpiree() {
-        expiree = true;
-    }
-
-    private static String genererJeton() {
-        byte[] octets = new byte[16];
-        RNG.nextBytes(octets);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(octets);
-    }
-
-    // Comparaison en temps constant
-    // (évite qu'un attaquant puisse se servir du temps de traitement avant rejet pour déduire
-    // combien de caractères au début de son essai sont corrects)
-    public boolean verifierJeton(String fourni) {
-        if (fourni == null) return false;
-        return MessageDigest.isEqual(
-                jeton.getBytes(StandardCharsets.UTF_8),
-                fourni.getBytes(StandardCharsets.UTF_8));
-    }
+    /* package-private */ void marquerExpiree() { expiree = true; }
 
     /* package-private */ void marquerConnectee() {
         connecte = true;
@@ -117,6 +73,9 @@ public class Session {
         }
         T resultat = action.get();
         reponses.put(requestId, resultat);
+        dernierRequestId = Math.max(dernierRequestId, requestId);
         return resultat;
     }
+
+    public synchronized long getDernierRequestId() { return dernierRequestId; }
 }

@@ -31,6 +31,7 @@ public class ClientHandler implements Runnable {
     private final Serveur serveur;
     private DataInputStream in;
     private DataOutputStream out;
+    private int echecsAuth = 0;
 
     private Joueur joueur;   // créé au HELLO
     // sessions attachées à cette connexion (une connexion peut en porter plusieurs)
@@ -88,8 +89,8 @@ public class ClientHandler implements Runnable {
             if (!TypeMessage.REQUETES.contains(m.getType())) {
                 throw new InvalidMessageException("Type non autorisé côté client : " + m.getType());
             }
-            if (m.getType().equals(TypeMessage.HELLO)) {
-                hello(m);
+            if (m.getType().equals(TypeMessage.REGISTER) || m.getType().equals(TypeMessage.LOGIN)) {
+                authentifier(m);
                 return;
             }
             if (joueur == null) {
@@ -134,7 +135,7 @@ public class ClientHandler implements Runnable {
         }
         List<String> reprenables = serveur.getGestionnaire().sessionsReprenables(joueur).stream()
                 .map(Session::getIdentifiant).toList();
-        envoyer(Message.welcome(joueur.getPseudonyme(), reprenables));
+        envoyer(Message.welcome(m.getRequestId(), joueur.getPseudonyme(), reprenables));
     }
 
     private void nouvellePartie(Message m) {
@@ -188,7 +189,8 @@ public class ClientHandler implements Runnable {
 
     private void reprendre(Message m) {
         // Vérifie id + jeton, reprend la session, et la retire à l'ancienne connexion éventuelle
-        Session s = serveur.reprendre(m.getSessionId(), m.texte("token"), this);
+        Session s = serveur.reprendre(m.getSessionId(), joueur, this);
+
         sessions.put(s.getIdentifiant(), s);
         s.setEcouteur(p -> pousser(s));   // remplace l'écouteur de l'ancienne connexion
         envoyer(etat(s, m.getRequestId(), null, false));
