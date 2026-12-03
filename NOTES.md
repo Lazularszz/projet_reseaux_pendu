@@ -12,54 +12,76 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 
 - **Parties à deux joueurs** : `PartieMulti extends Partie` (tour de jeu via `verifierCoupAutorise`
   et `apresCoup`, vainqueur, forfait via `apresExpiration` et `terminer`). Le code de partie
-  aléatoire et `rejoindrePartieParCode` sont dans `GestionnaireParties`.
+  aléatoire (réservé atomiquement par `putIfAbsent`) et `rejoindrePartieParCode` sont dans
+  `GestionnaireParties`.
 - **Notifications à l'adversaire** : `Session.setEcouteur`, avec une file d'envoi par connexion
   côté serveur (une notification ne doit jamais écrire sur un socket pendant que la partie
   est verrouillée).
 - **Idempotence** : `Session.executerUneFois`, appelée par `ClientHandler` pour `LETTER`, `WORD` et `SAVE`.
 - **Mot entier** (`WORD`) : `Partie.proposerMot`, qui réutilise les mêmes points d'extension
   que `proposerLettre`.
-- **Test réseau** : serveur lancé depuis le jar sur un PC, partie à deux, jouée de bout en bout
+- **Comptes** : `GestionnaireComptes` (inscription et connexion par pseudonyme et mot de passe).
+  Mot de passe haché avec PBKDF2-HMAC-SHA256 (120 000 itérations, sel aléatoire par compte),
+  comparaison en temps constant, compte factice pour ne pas révéler si un pseudo existe, délai
+  croissant après chaque échec. Les comptes sont enregistrés dans `comptes.json` (écriture atomique).
+  Les messages `REGISTER` et `LOGIN` remplacent `HELLO` ; nouvelles erreurs `AUTH_FAILED` et `USER_EXISTS`.
+- **Reprise liée au compte** : plus de jeton. `RESUME` n'est accepté que du joueur propriétaire de la
+  session, et le `WELCOME` renvoie la liste `resumable` des sessions reprenables
+  (`GestionnaireParties.sessionsReprenables`). Le client n'a plus rien à mémoriser.
+- **Interface graphique** : écran d'accueil (connexion, création de compte, jouer, reprendre) puis
+  écran de jeu.
+- **Test réseau** : serveur lancé depuis le jar sur un PC, partie à deux jouée de bout en bout
   depuis un second PC, sur un partage de connexion de téléphone (réseau prévu pour la démo).
-  Sur eduroam, la connexion échoue (isolation des clients Wi-Fi probable). 
+  Sur eduroam, la connexion échoue (isolation des clients Wi-Fi probable).
 - **IPv4 et IPv6** : le serveur écoute sur toutes les adresses de la machine ; testé en local
   (`127.0.0.1`, `::1`) et entre deux PC en IPv4 et en IPv6 (adresse globale).
 
 ## Restant à faire
 
+- Documentation à mettre à jour après les comptes : `PROTOCOLE.md` (`HELLO` devient `REGISTER`/`LOGIN`,
+  plus de jeton, `resumable`, `AUTH_FAILED`, `USER_EXISTS`), `README.md` (commandes de la console),
+  `SORTIES_CONSOLE.md` (à refaire avec le nouveau déroulement).
+- Interface graphique : l'écran de jeu ne gère que le solo (pas de partie à deux, ni de saisie du mot).
+- Choix de la partie à reprendre : le serveur renvoie toute la liste, mais la console et l'interface
+  reprennent la première.
 - Chronomètre : un champ de date dans `PartieMulti`, vérifié dans `verifierCoupAutorise`
   (le code d'erreur `TIMEOUT` est déjà réservé).
 - Lobby : `partiesEnAttente()` dans le gestionnaire (un filtre sur `parties.values()`), et les
   messages `LIST_ROOMS` etc.
 - Chat, salles : de nouvelles classes et méthodes, diffusées via les écouteurs.
 - Quitter définitivement : une méthode `quitter(Session)` dans `Partie`.
-- Interface graphique : le contrôleur ne gère pour l'instant que le solo.
 - Après un `RESUME`, le client ne renvoie pas encore la dernière requête sans réponse (section 8
   du protocole). Le serveur gère déjà l'idempotence : il ne manque que ce rejeu côté client.
+- Chiffrer les échanges (TLS) : voir « Limites connues ».
 
 ## Limites connues
 
+- **Le mot de passe circule en clair** sur le réseau : sans TLS, il peut être lu par quelqu'un
+  qui écoute le réseau (partage de connexion, Wi-Fi partagé). Seul son stockage est protégé.
+- Le délai après un échec de connexion est propre à la connexion : se reconnecter remet le compteur à zéro.
+- Les comptes sont conservés dans `comptes.json`, mais les parties sont en mémoire : après un
+  redémarrage du serveur, les comptes existent encore et les parties sont perdues.
+- `comptes.json` est créé dans le dossier de lancement du serveur : lancé ailleurs, le serveur ne voit
+  pas les mêmes comptes.
+- Un joueur ne peut pas occuper les deux places d'une partie à deux (même compte) : il faut deux comptes.
 - Plus de deux joueurs : les tours et le code de partie fonctionnent déjà pour N joueurs. Restent
   à définir la règle de fin (stocker un perdant plutôt qu'un vainqueur), le forfait (continuer
   sans le joueur expiré) et, si l'hôte décide du démarrage, la condition `presents ==
   nbJoueursRequis` de `recalculerEtat`.
 - Une retransmission de `NEW_GAME` ou de `JOIN_GAME` après une coupure ne peut pas être
   dédoublonnée : la session n'existe pas encore côté client si la réponse a été perdue, donc il
-  n'a ni `session_id` ni `jeton`. Un nouveau `NEW_GAME` crée une deuxième partie (l'orpheline
+  n'a pas de `session_id`. Un nouveau `NEW_GAME` crée une deuxième partie (l'orpheline
   expirera) ; un nouveau `JOIN_GAME` échoue avec `PLAYER_NOT_ALLOWED`, la place étant prise par
-  une session dont le jeton est perdu.
+  une session que le joueur ne connaît plus (elle reste visible dans `resumable` à la prochaine connexion).
 - Quand un joueur perd par forfait (expiration), son adversaire connecté n'est pas notifié :
   `notifierTous` est privée dans `Partie`. Il le découvre à sa prochaine requête.
-- Tout est en mémoire : les parties sont perdues si le serveur redémarre.
 - Le jar tout-en-un contient le serveur et le client console, mais pas l'interface graphique :
   JavaFX dépend du système d'exploitation, donc l'interface se lance avec `mvn javafx:run`.
 
 ## Pistes d'amélioration
 
-- **Liste « mes parties » côté client** : le client ne garde aujourd'hui qu'une paire
-  session_id + token (la dernière partie, via `Preferences`). Lancer une nouvelle partie
-  écrase la précédente, qui reste sur le serveur mais devient inaccessible.
-  À faire : stocker une liste de paires, proposer un choix de partie à reprendre dans
-  l'interface, et retirer une paire quand la partie est terminée ou renvoie UNKNOWN_SESSION.
-  Ne touche ni le serveur ni le métier.
-- **Sauvegarde sur disque** des parties et des sessions, pour survivre à un redémarrage.
+- **TLS** pour protéger le mot de passe et les échanges.
+- **Sauvegarde sur disque** des parties et des sessions, pour survivre à un redémarrage
+  (les comptes sont déjà persistants).
+- **Liste « mes parties »** dans l'interface : afficher les sessions de `resumable` (partie, adversaire,
+  état) et laisser choisir celle à reprendre.
