@@ -127,7 +127,7 @@ public class GestionnaireParties {
                 .toList();
     }
 
-    // RESUME : id + jeton (+ propriétaire si tu gardes les comptes)
+    // RESUME : id  (+ propriétaire si tu gardes les comptes)
     /**
      * Réactive une session interrompue après vérification de son jeton de sécurité.
      * Concurrence : le verrou synchronized(p) empêche le thread de purge périodique

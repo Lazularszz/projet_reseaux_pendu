@@ -28,9 +28,6 @@ public class Main {
         Session session = gestionnaire.creerPartie(new Joueur(PSEUDONYME), NB_JOUEURS_REQUIS);
         Partie partie = session.getPartie();
 
-        // Ce que le client réseau mémoriserait pour reprendre
-        String sessionId = session.getIdentifiant();
-        String jeton = session.getJeton();
 
         System.out.println("Partie " + partie.getNumero() + " : " + partie.getEtat().getLibelle());
         System.out.println("Commandes : une lettre pour jouer, '" + COMMANDE_SAUVEGARDER

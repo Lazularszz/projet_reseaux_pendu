@@ -17,33 +17,27 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public class ClientConsole {
 
-    // ===== Paramètres modifiables =====
     private static final String HOTE_PAR_DEFAUT = "localhost";
     private static final int PORT_PAR_DEFAUT = 5000;
-    private static final String PSEUDONYME_PAR_DEFAUT = "Alice";
 
-    // Les request_id doivent croître même après une reconnexion : partir de l'heure garantit
-    // qu'on ne retombe jamais sur un id déjà mémorisé par le serveur.
+    // Partir de l'heure garantit qu'on ne retombe jamais sur un id déjà mémorisé par le serveur.
     private static final AtomicLong COMPTEUR_REQUETES = new AtomicLong(System.currentTimeMillis());
 
-    // Dernière partie connue (pour 'resume' sans arguments)
     private static volatile String sessionId;
-    private static volatile String jeton;
-    private static volatile boolean ferme;   // avec les autres champs statiques
+    private static volatile boolean ferme;
 
     public static void main(String[] args) throws IOException {
         String hote = args.length > 0 ? args[0] : HOTE_PAR_DEFAUT;
         int port = args.length > 1 ? Integer.parseInt(args[1]) : PORT_PAR_DEFAUT;
-        String pseudo = args.length > 2 ? args[2] : PSEUDONYME_PAR_DEFAUT;
 
         try (Socket socket = new Socket(hote, port)) {
             DataInputStream in = new DataInputStream(socket.getInputStream());
             DataOutputStream out = new DataOutputStream(socket.getOutputStream());
 
             demarrerLecture(in);
-            envoyer(out, new Message(TypeMessage.HELLO, null, null, payload("pseudonym", pseudo)));
 
-            System.out.println("Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit");
+            System.out.println("Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> "
+                    + "| <lettre> | mot <mot> | save | resume [session_id] | raw <json> | quit");
             Scanner sc = new Scanner(System.in);
             while (sc.hasNextLine()) {
                 String ligne = sc.nextLine().trim();
@@ -64,6 +58,14 @@ public class ClientConsole {
     private static void traiterCommande(DataOutputStream out, String ligne) throws IOException {
         String[] mots = ligne.split("\\s+");
         switch (mots[0]) {
+            case "register", "login" -> {
+                if (mots.length < 3) throw new IllegalArgumentException("usage : " + mots[0] + " <pseudo> <mdp>");
+                ObjectNode p = JsonNodeFactory.instance.objectNode();
+                p.put("pseudonym", mots[1]);
+                p.put("password", mots[2]);
+                String type = mots[0].equals("register") ? TypeMessage.REGISTER : TypeMessage.LOGIN;
+                envoyer(out, new Message(type, prochainId(), null, p));
+            }
             case "new" -> {
                 ObjectNode p = JsonNodeFactory.instance.objectNode();
                 if (mots.length > 1) p.put("players", Integer.parseInt(mots[1]));
@@ -77,11 +79,9 @@ public class ClientConsole {
             case "save" -> envoyer(out,
                     new Message(TypeMessage.SAVE, prochainId(), exigerSession(), null));
             case "resume" -> {
-                String id = mots.length > 2 ? mots[1] : exigerSession();
-                String tok = mots.length > 2 ? mots[2] : exigerJeton();
-                envoyer(out, new Message(TypeMessage.RESUME, null, id, payload("token", tok)));
+                String id = mots.length > 1 ? mots[1] : exigerSession();
                 sessionId = id;
-                jeton = tok;
+                envoyer(out, new Message(TypeMessage.RESUME, prochainId(), id, null));
             }
             case "raw" -> {
                 String json = ligne.substring(3).trim();
@@ -103,7 +103,7 @@ public class ClientConsole {
         }
     }
 
-    // ===== Réception : un thread qui affiche tout ce que le serveur envoie =====
+    // ===== Réception =====
 
     private static void demarrerLecture(DataInputStream in) {
         Thread t = new Thread(() -> {
@@ -124,13 +124,17 @@ public class ClientConsole {
     private static void afficher(Message m) {
         JsonNode p = m.getPayload();
         switch (m.getType()) {
-            case TypeMessage.WELCOME -> System.out.println("Bienvenue " + p.path("pseudonym").asText());
-            case TypeMessage.STATE -> {
-                if (p.has("token")) {      // NEW_GAME ou JOIN_GAME
-                    sessionId = m.getSessionId();
-                    jeton = p.get("token").asText();
-                    System.out.println("Session mémorisée : " + sessionId + " / jeton : " + jeton);
+            case TypeMessage.WELCOME -> {
+                System.out.println("Bienvenue " + p.path("pseudonym").asText());
+                JsonNode reprenables = p.path("resumable");
+                if (reprenables.size() > 0) {
+                    System.out.println("Parties reprenables : " + reprenables
+                            + "  (tapez 'resume <session_id>')");
+                    sessionId = reprenables.get(0).asText();   // 'resume' seul reprend la première
                 }
+            }
+            case TypeMessage.STATE -> {
+                if (m.getSessionId() != null) sessionId = m.getSessionId();
                 System.out.println("Mot : " + p.path("word").asText()
                         + " | état : " + p.path("state").asText()
                         + " | erreurs : " + p.path("errors").asInt()
@@ -168,10 +172,5 @@ public class ClientConsole {
     private static String exigerSession() {
         if (sessionId == null) throw new IllegalArgumentException("aucune partie en cours : faites 'new'");
         return sessionId;
-    }
-
-    private static String exigerJeton() {
-        if (jeton == null) throw new IllegalArgumentException("aucun jeton mémorisé");
-        return jeton;
     }
 }

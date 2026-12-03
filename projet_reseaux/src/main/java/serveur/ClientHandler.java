@@ -94,7 +94,7 @@ public class ClientHandler implements Runnable {
                 return;
             }
             if (joueur == null) {
-                throw new InvalidStateException("HELLO est obligatoire avant toute autre requête");
+                throw new InvalidStateException("REGISTER ou LOGIN est obligatoire avant toute autre requête");
             }
             switch (m.getType()) {
                 case TypeMessage.NEW_GAME -> nouvellePartie(m);
@@ -146,14 +146,15 @@ public class ClientHandler implements Runnable {
         }
         Session s = serveur.getGestionnaire().creerPartie(joueur, nbJoueurs);
         attacher(s);
-        envoyer(etat(s, m.getRequestId(), null, true));   // contient le jeton
+        envoyer(etat(s, m.getRequestId(), null));
     }
 
     private void rejoindre(Message m) {
         Session s = serveur.getGestionnaire().rejoindrePartieParCode(m.texte("code"), joueur);
         attacher(s);
-        envoyer(etat(s, m.getRequestId(), null, true));   // contient le jeton
+        envoyer(etat(s, m.getRequestId(), null));
     }
+
 
     private void lettre(Message m) {
         Session s = sessionAttachee(m.getSessionId());
@@ -165,7 +166,7 @@ public class ClientHandler implements Runnable {
         // Rejouée avec le même request_id, la requête n'est exécutée qu'une fois
         ResultatCoup resultat = s.executerUneFois(m.getRequestId(),
                 () -> s.getPartie().proposerLettre(s, c));
-        envoyer(etat(s, m.getRequestId(), resultat, false));
+        envoyer(etat(s, m.getRequestId(), resultat));
     }
 
     private void mot(Message m) {
@@ -174,7 +175,7 @@ public class ClientHandler implements Runnable {
         // Rejouée avec le même request_id, la requête n'est exécutée qu'une fois
         ResultatCoup resultat = s.executerUneFois(m.getRequestId(),
                 () -> s.getPartie().proposerMot(s, proposition));
-        envoyer(etat(s, m.getRequestId(), resultat, false));
+        envoyer(etat(s, m.getRequestId(), resultat));
     }
 
     private void sauvegarder(Message m) {
@@ -184,16 +185,16 @@ public class ClientHandler implements Runnable {
             return Boolean.TRUE;
         });
         sessions.remove(s.getIdentifiant());
-        envoyer(etat(s, m.getRequestId(), null, false));
+        envoyer(etat(s, m.getRequestId(), null));
     }
 
     private void reprendre(Message m) {
-        // Vérifie id + jeton, reprend la session, et la retire à l'ancienne connexion éventuelle
+        // Vérifie id, reprend la session, et la retire à l'ancienne connexion éventuelle
         Session s = serveur.reprendre(m.getSessionId(), joueur, this);
 
         sessions.put(s.getIdentifiant(), s);
         s.setEcouteur(p -> pousser(s));   // remplace l'écouteur de l'ancienne connexion
-        envoyer(etat(s, m.getRequestId(), null, false));
+        envoyer(etat(s, m.getRequestId(), null));
     }
 
     // ===== Sessions attachées =====
@@ -226,12 +227,12 @@ public class ClientHandler implements Runnable {
         if (Thread.currentThread() == threadLecture) return;
         // Session reprise ailleurs ou sauvegardée : cette connexion n'en est plus propriétaire
         if (serveur.proprietaire(s.getIdentifiant()) != this) return;
-        sortie.add(etat(s, null, null, false));
+        sortie.add(etat(s, null, null));
     }
 
     // ===== Construction de la réponse STATE =====
 
-    private Message etat(Session s, Long requestId, ResultatCoup resultat, boolean avecJeton) {
+    private Message etat(Session s, Long requestId, ResultatCoup resultat) {
         Partie p = s.getPartie();
         ObjectNode n = JsonNodeFactory.instance.objectNode();
         synchronized (p) {   // instantané cohérent (les méthodes de Partie sont synchronized)
@@ -259,7 +260,7 @@ public class ClientHandler implements Runnable {
             }
         }
         if (resultat != null) n.put("result", resultat.name());
-        if (avecJeton) n.put("token", s.getJeton());
+
         return new Message(TypeMessage.STATE, requestId, s.getIdentifiant(), n);
     }
 

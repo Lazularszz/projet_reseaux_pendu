@@ -84,11 +84,16 @@ public final class Codec {
     // Champs obligatoires de chaque requête (section 4.1 de PROTOCOLE.md)
     private static void validerRequete(Message m) {
         switch (m.getType()) {
-            case TypeMessage.REGISTER -> {
+            case TypeMessage.REGISTER, TypeMessage.LOGIN -> {
+                exigerRequestId(m);
                 String pseudo = m.texte("pseudonym");
                 if (pseudo == null || pseudo.isBlank() || pseudo.length() > PSEUDO_MAX) {
                     throw new InvalidMessageException(
                             "'pseudonym' doit faire de 1 à " + PSEUDO_MAX + " caractères");
+                }
+                String mdp = m.texte("password");
+                if (mdp == null || mdp.isEmpty()) {
+                    throw new InvalidMessageException("'password' est obligatoire");
                 }
             }
             case TypeMessage.NEW_GAME -> {
@@ -128,11 +133,8 @@ public final class Codec {
                 exigerSessionId(m);
             }
             case TypeMessage.RESUME -> {
+                exigerRequestId(m);
                 exigerSessionId(m);
-                String token = m.texte("token");
-                if (token == null || token.isEmpty()) {
-                    throw new InvalidMessageException("'token' est obligatoire");
-                }
             }
             default -> { }
         }
