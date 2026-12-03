@@ -33,7 +33,7 @@ public class ClientHandler implements Runnable {
     private DataOutputStream out;
     private int echecsAuth = 0;
 
-    private Joueur joueur;   // créé au HELLO
+    private Joueur joueur;   // créé à REGISTER ou LOGIN
     // sessions attachées à cette connexion (une connexion peut en porter plusieurs)
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
 
@@ -164,18 +164,28 @@ public class ClientHandler implements Runnable {
         }
         char c = texte.charAt(0);
         // Rejouée avec le même request_id, la requête n'est exécutée qu'une fois
-        ResultatCoup resultat = s.executerUneFois(m.getRequestId(),
-                () -> s.getPartie().proposerLettre(s, c));
-        envoyer(etat(s, m.getRequestId(), resultat));
+        try {
+            ResultatCoup resultat = s.executerUneFois(m.getRequestId(),
+                    () -> s.getPartie().proposerLettre(s, c));
+            envoyer(etat(s, m.getRequestId(), resultat));
+        } catch (DelaiDepasseException e) {
+            envoyer(etat(s, null, null));   // le client apprend que son tour est passé
+            throw e;                         // puis reçoit ERROR TIMEOUT
+        }
     }
 
     private void mot(Message m) {
         Session s = sessionAttachee(m.getSessionId());
         String proposition = m.texte("word");
         // Rejouée avec le même request_id, la requête n'est exécutée qu'une fois
-        ResultatCoup resultat = s.executerUneFois(m.getRequestId(),
-                () -> s.getPartie().proposerMot(s, proposition));
-        envoyer(etat(s, m.getRequestId(), resultat));
+        try {
+            ResultatCoup resultat = s.executerUneFois(m.getRequestId(),
+                    () -> s.getPartie().proposerMot(s, proposition));
+            envoyer(etat(s, m.getRequestId(), resultat));
+        } catch (DelaiDepasseException e) {
+            envoyer(etat(s, null, null));   // le client apprend que son tour est passé
+            throw e;                        // puis reçoit ERROR TIMEOUT
+        }
     }
 
     private void sauvegarder(Message m) {
@@ -238,6 +248,8 @@ public class ClientHandler implements Runnable {
         synchronized (p) {   // instantané cohérent (les méthodes de Partie sont synchronized)
             EtatPartie e = p.getEtat();
             n.put("state", e.name());
+            long restant = p.getSecondesRestantes();
+            if (restant >= 0) n.put("time_left", restant);
             n.put("word", p.getMotAffiche());
             n.put("remaining", p.getErreursRestantes());
             n.put("errors", p.getNbErreurs());

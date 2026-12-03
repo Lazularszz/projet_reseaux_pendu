@@ -40,7 +40,7 @@ public class Serveur {
         proprietaires.put(s.getIdentifiant(), h);
     }
 
-    // RESUME : vérifie le jeton, reprend la session et la retire à l'ancienne connexion
+    // RESUME : vérifie que la session appartient au joueur, reprend la session et la retire à l'ancienne connexion
     synchronized Session reprendre(String sessionId, Joueur joueur, ClientHandler h) {
         Session s = gestionnaire.reprendre(sessionId, joueur);
         ClientHandler ancien = proprietaires.put(sessionId, h);
@@ -82,6 +82,13 @@ public class Serveur {
                 e.printStackTrace();   // la purge ne doit jamais s'arrêter
             }
         }, 1, 1, TimeUnit.MINUTES);
+        purge.scheduleAtFixedRate(() -> {
+            try {
+                gestionnaire.verifierDelais();
+            } catch (Throwable t) {
+                System.err.println("Erreur dans la vérification des délais : " + t);
+            }
+        }, 1, 1, TimeUnit.SECONDS);
 
         try (ServerSocket ecoute = new ServerSocket(port)) {
             System.out.println("Serveur du pendu en écoute sur le port " + port);

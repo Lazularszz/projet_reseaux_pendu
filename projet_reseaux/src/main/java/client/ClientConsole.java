@@ -145,7 +145,8 @@ public class ClientConsole {
                         + (p.has("players") ? " | joueurs : " + p.get("players") : "")
                         + (p.has("your_turn") ? " | votre tour : " + p.get("your_turn").asBoolean() : "")
                         + (p.has("winner") ? " | vainqueur : " + p.get("winner").asText()
-                        + (p.path("you_won").asBoolean() ? " (vous)" : "") : ""));
+                        + (p.path("you_won").asBoolean() ? " (vous)" : "") : "")
+                        + (p.has("time_left") ? " | temps : " + p.get("time_left").asInt() + " s" : ""));
             }
             case TypeMessage.ERROR -> System.out.println("ERREUR " + p.path("code").asText()
                     + " : " + p.path("message").asText());
