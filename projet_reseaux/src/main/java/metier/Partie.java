@@ -1,5 +1,6 @@
 package metier;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -9,9 +10,10 @@ import metier.enums.ResultatCoup;
 import metier.exceptions.InvalidLetterException;
 import metier.exceptions.InvalidStateException;
 import metier.exceptions.PlayerNotAllowedException;
-import java.time.Instant;
 import metier.exceptions.UnknownSessionException;
+import metier.exceptions.DelaiDepasseException;
 import java.util.stream.Collectors;
+import java.time.Instant;
 
 public class Partie {
     private final int numero;
@@ -24,6 +26,8 @@ public class Partie {
     private final int maxErreursAcceptees;
     private boolean demarree; // Au moins un coup joué
     private Instant termineeLe;   // null tant que la partie n'est pas terminée
+    private Duration dureeTour;      // null = pas de chronomètre
+    private Instant echeance;        // fin du tour courant, null si le chronomètre ne tourne pas
 
     public Partie(int numero, Mot mot, int nbJoueursRequis, int maxErreursAcceptees) {
         this.numero = numero;
@@ -121,6 +125,41 @@ public class Partie {
         }
     }
 
+    public synchronized void setDureeTour(Duration duree) {
+        this.dureeTour = duree;
+    }
+
+    // Secondes restantes pour le tour courant, -1 s'il n'y a pas de chronomètre
+    public synchronized long getSecondesRestantes() {
+        if (echeance == null || etat != EtatPartie.EN_COURS) return -1;
+        long ms = Duration.between(Instant.now(), echeance).toMillis();
+        return Math.max(0, (ms + 999) / 1000);
+    }
+
+    private void relancerChrono() {
+        echeance = (dureeTour == null) ? null : Instant.now().plus(dureeTour);
+    }
+
+    // Appelée par la tâche périodique du serveur et avant chaque coup.
+    // Renvoie true si le délai était dépassé (et a été appliqué).
+    public synchronized boolean verifierDelai() {
+        if (etat != EtatPartie.EN_COURS || echeance == null || Instant.now().isBefore(echeance)) {
+            return false;
+        }
+        delaiDepasse();
+        if (etat == EtatPartie.EN_COURS) relancerChrono();
+        notifierTous();
+        return true;
+    }
+
+    // Point d'extension. Solo : une erreur de plus. PartieMulti : le tour passe.
+    protected void delaiDepasse() {
+        nbErreurs++;
+        if (nbErreurs >= maxErreursAcceptees) {
+            terminer(EtatPartie.PERDUE);
+        }
+    }
+
     private void verifierAppartenance(Session s) {
         if (s == null || s.getPartie() != this) {
             throw new PlayerNotAllowedException("Session étrangère à cette partie");
@@ -142,6 +181,9 @@ public class Partie {
             throw new InvalidStateException("La partie n'est pas en cours : " + etat);
         }
         verifierCoupAutorise(s);                       // point d'extension
+        if (verifierDelai()) {
+            throw new DelaiDepasseException("Temps écoulé : votre tour est perdu.");
+        }
         if (!Character.isLetter(lettre)) {
             throw new InvalidLetterException("Une seule lettre est attendue.");
         }
@@ -153,6 +195,7 @@ public class Partie {
         demarree = true;
         ResultatCoup r = appliquer(lettre);
         apresCoup(s, r);                               // point d'extension
+        if (etat == EtatPartie.EN_COURS) relancerChrono();
         notifierTous();
         return r;
     }
@@ -165,6 +208,9 @@ public class Partie {
             throw new InvalidStateException("La partie n'est pas en cours : " + etat);
         }
         verifierCoupAutorise(s);                       // point d'extension
+        if (verifierDelai()) {
+            throw new DelaiDepasseException("Temps écoulé : votre tour est perdu.");
+        }
         if (proposition == null || proposition.isEmpty()
                 || !proposition.chars().allMatch(Character::isLetter)) {
             throw new InvalidLetterException("Un mot ne contient que des lettres.");
@@ -189,6 +235,7 @@ public class Partie {
             }
         }
         apresCoup(s, r);                               // point d'extension
+        if (etat == EtatPartie.EN_COURS) relancerChrono();
         notifierTous();
         return r;
     }
@@ -213,9 +260,9 @@ public class Partie {
 
     private void recalculerEtat() {
         if (etat == EtatPartie.GAGNEE || etat == EtatPartie.PERDUE) return;
+        EtatPartie avant = etat;
 
         long presents = sessions.stream().filter(Session::estConnectee).count();
-
         if (presents == 0 && demarree) {
             etat = EtatPartie.SAUVEGARDEE;
         } else if (presents == nbJoueursRequis) {
@@ -223,6 +270,9 @@ public class Partie {
         } else {
             etat = EtatPartie.EN_ATTENTE;
         }
+
+        if (etat == EtatPartie.EN_COURS && avant != EtatPartie.EN_COURS) relancerChrono();
+        else if (etat != EtatPartie.EN_COURS) echeance = null;
     }
 
     // ===== Points d'extension (vides = comportement solo) =====
@@ -235,6 +285,7 @@ public class Partie {
     protected void terminer(EtatPartie fin) {
         etat = fin;
         termineeLe = Instant.now();
+        echeance = null;
     }
 
     // ===== Expiration, appelée par le gestionnaire =====

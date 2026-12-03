@@ -8,7 +8,7 @@ import java.util.List;
 
 // Partie à deux joueurs : mot partagé, tour à tour.
 // Celui qui complète le mot gagne ; si le pendu est complet, celui qui a fait la dernière erreur perd.
-// Tout passe par les points d'extension de Partie : la classe Partie n'est pas modifiée.
+// Tout passe par les points d'extension de Partie.
 public class PartieMulti extends Partie {
     private final String code;
     private int indexTour;        // position, dans la liste des sessions, du joueur qui doit jouer
@@ -66,5 +66,10 @@ public class PartieMulti extends Partie {
 
     private Session autreQue(Session s) {
         return getSessions().stream().filter(x -> x != s).findFirst().orElse(null);
+    }
+
+    @Override
+    protected void delaiDepasse() {
+        indexTour = (indexTour + 1) % getNbJoueursRequis();   // le joueur perd son tour, sans erreur
     }
 }

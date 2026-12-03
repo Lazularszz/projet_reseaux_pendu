@@ -24,6 +24,7 @@ public class GestionnaireParties {
     private static final String ALPHABET_CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int LONGUEUR_CODE = 6;
     private static final SecureRandom RNG = new SecureRandom();
+    private static final Duration DUREE_TOUR_PAR_DEFAUT = dureeTour();
 
     // ============================================================
     // ÉTAT
@@ -60,6 +61,7 @@ public class GestionnaireParties {
                 : creerMulti(numero, mot, nbJoueursRequis);
 
         parties.put(numero, partie);
+        partie.setDureeTour(DUREE_TOUR_PAR_DEFAUT);
         return inscrire(partie, joueur);
     }
 
@@ -127,11 +129,12 @@ public class GestionnaireParties {
                 .toList();
     }
 
-    // RESUME : id  (+ propriétaire si tu gardes les comptes)
     /**
-     * Réactive une session interrompue après vérification de son jeton de sécurité.
-     * Concurrence : le verrou synchronized(p) empêche le thread de purge périodique
-     * de supprimer la session au moment exact où le joueur tente de la reprendre.
+     * RESUME : réactive une session interrompue. Seul le joueur propriétaire de la session
+     * (même compte) peut la reprendre.
+     * Concurrence : reprendre() et la purge (expirer) sont synchronized sur la même partie,
+     * donc elles ne s'exécutent jamais en même temps. Si la purge passe la première, la
+     * session est marquée expirée et la reprise échoue avec UNKNOWN_SESSION.
      */
     public Session reprendre(String sessionId, Joueur joueur) {
         Session s = retrouver(sessionId);
@@ -144,6 +147,16 @@ public class GestionnaireParties {
 
     public void deconnecter(Session s) {
         s.getPartie().deconnecter(s);   // doit être idempotent
+    }
+
+    private static Duration dureeTour() {
+        long secondes = Long.getLong("pendu.tour", 30);
+        return secondes > 0 ? Duration.ofSeconds(secondes) : null;
+    }
+
+    // Appelée chaque seconde par le serveur
+    public void verifierDelais() {
+        for (Partie p : parties.values()) p.verifierDelai();
     }
 
     // ============================================================
