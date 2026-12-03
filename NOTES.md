@@ -41,6 +41,10 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - Documentation à mettre à jour après les comptes : `PROTOCOLE.md` (`HELLO` devient `REGISTER`/`LOGIN`,
   plus de jeton, `resumable`, `AUTH_FAILED`, `USER_EXISTS`), `README.md` (commandes de la console),
   `SORTIES_CONSOLE.md` (à refaire avec le nouveau déroulement).
+- Rédaction propre du compte rendu présentant l'architecture client-serveur, la spécification du protocole
+  et les formats de messages, la machine à états, la gestion des erreurs, la gestion des sessions et des 
+  déconnexions, ainsi que les principaux choix techniques et leur justification. `PROTOCOLE.md` répond
+  en grande partie à toutes ces questions, mais un compte rendu PDF serait bien plus avenant.
 - Interface graphique : l'écran de jeu ne gère que le solo (pas de partie à deux, ni de saisie du mot).
 - Choix de la partie à reprendre : le serveur renvoie toute la liste, mais la console et l'interface
   reprennent la première.
