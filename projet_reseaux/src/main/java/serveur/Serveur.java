@@ -1,13 +1,12 @@
 package serveur;
 
-import metier.Dictionnaire;
-import metier.GestionnaireParties;
-import metier.Session;
+import metier.*;
 import metier.exceptions.PenduException;
 
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -20,6 +19,12 @@ public class Serveur {
     public static final int PORT_DEFAUT = 5000;
 
     private final GestionnaireParties gestionnaire = new GestionnaireParties(new Dictionnaire());
+
+    private final GestionnaireComptes comptes = new GestionnaireComptes(Path.of("comptes.json"));
+
+    GestionnaireComptes getComptes() {
+        return comptes;
+    }
     // session_id -> connexion qui la possède actuellement
     private final Map<String, ClientHandler> proprietaires = new ConcurrentHashMap<>();
 
@@ -36,8 +41,8 @@ public class Serveur {
     }
 
     // RESUME : vérifie le jeton, reprend la session et la retire à l'ancienne connexion
-    synchronized Session reprendre(String sessionId, String jeton, ClientHandler h) {
-        Session s = gestionnaire.reprendre(sessionId, jeton);
+    synchronized Session reprendre(String sessionId, Joueur joueur, ClientHandler h) {
+        Session s = gestionnaire.reprendre(sessionId, joueur);
         ClientHandler ancien = proprietaires.put(sessionId, h);
         if (ancien != null && ancien != h) {
             ancien.oublier(sessionId);

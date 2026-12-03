@@ -13,23 +13,19 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.prefs.Preferences;
+
 
 public class ClientReseau implements AutoCloseable {
-    // Session mémorisée sur le disque : permet de reprendre après avoir fermé l'application
-    private static final Preferences PREFS = Preferences.userNodeForPackage(ClientReseau.class);
-    private static final String CLE_SESSION = "session_id";
-    private static final String CLE_JETON = "token";
-
-    private final EcouteurClient ecouteur;
+    private volatile EcouteurClient ecouteur;
 
     // Les request_id doivent croître même après une reconnexion : on part de l'heure.
     private final AtomicLong requetes = new AtomicLong(System.currentTimeMillis());
 
-    // Un seul thread d'envoi : l'interface ne bloque jamais sur la socket
     private final ExecutorService envois = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "envois-client");
         t.setDaemon(true);
@@ -39,22 +35,37 @@ public class ClientReseau implements AutoCloseable {
     private Socket socket;
     private DataOutputStream out;
     private volatile boolean ferme;
-    private volatile String sessionId;
-    private volatile String jeton;
+    private volatile String sessionId;                       // partie courante
+    private volatile List<String> reprenables = List.of();   // fournies par le WELCOME
 
-    public ClientReseau(EcouteurClient ecouteur) {
-        this.ecouteur = ecouteur;
-        this.sessionId = PREFS.get(CLE_SESSION, null);
-        this.jeton = PREFS.get(CLE_JETON, null);
+    public ClientReseau() { }
+
+    public void setEcouteur(EcouteurClient e) {
+        this.ecouteur = e;
     }
 
     // ===== Connexion =====
 
-    public void connecter(String hote, int port, String pseudonyme) throws IOException {
+    // Ouvre seulement la socket : l'authentification est une étape séparée
+    public void connecter(String hote, int port) throws IOException {
         socket = new Socket(hote, port);
         out = new DataOutputStream(socket.getOutputStream());
         demarrerLecture(new DataInputStream(socket.getInputStream()));
-        envoyer(new Message(TypeMessage.HELLO, null, null, payload("pseudonym", pseudonyme)));
+    }
+
+    public void inscrire(String pseudo, String mdp) {
+        authentifier(TypeMessage.REGISTER, pseudo, mdp);
+    }
+
+    public void connexion(String pseudo, String mdp) {
+        authentifier(TypeMessage.LOGIN, pseudo, mdp);
+    }
+
+    private void authentifier(String type, String pseudo, String mdp) {
+        ObjectNode p = JsonNodeFactory.instance.objectNode();
+        p.put("pseudonym", pseudo);
+        p.put("password", mdp);
+        envoyer(new Message(type, prochainId(), null, p));
     }
 
     @Override
@@ -86,12 +97,15 @@ public class ClientReseau implements AutoCloseable {
     }
 
     public boolean peutReprendre() {
-        return sessionId != null && jeton != null;
+        return sessionId != null || !reprenables.isEmpty();
     }
 
     public void reprendre() {
-        if (!peutReprendre()) return;
-        envoyer(new Message(TypeMessage.RESUME, null, sessionId, payload("token", jeton)));
+        String id = (sessionId != null) ? sessionId
+                : (reprenables.isEmpty() ? null : reprenables.get(0));
+        if (id == null) return;
+        sessionId = id;
+        envoyer(new Message(TypeMessage.RESUME, prochainId(), id, null));
     }
 
     // ===== Réception =====
@@ -111,20 +125,26 @@ public class ClientReseau implements AutoCloseable {
             } catch (IOException e) {
                 raison = "Connexion perdue : " + e.getMessage();
             }
-            if (!ferme) ecouteur.surDeconnexion(raison);
+            EcouteurClient l = ecouteur;
+            if (!ferme && l != null) l.surDeconnexion(raison);
         }, "lecture-client");
         t.setDaemon(true);
         t.start();
     }
 
     private void traiter(Message m) {
+        EcouteurClient l = ecouteur;   // lu une fois : il peut changer entre deux scènes
+        if (l == null) return;
         switch (m.getType()) {
-            case TypeMessage.WELCOME -> ecouteur.surWelcome(m.texte("pseudonym"));
+            case TypeMessage.WELCOME -> {
+                List<String> ids = new ArrayList<>();
+                m.getPayload().path("resumable").forEach(n -> ids.add(n.asText()));
+                reprenables = List.copyOf(ids);
+                l.surWelcome(m.texte("pseudonym"), reprenables);
+            }
             case TypeMessage.STATE -> {
                 JsonNode p = m.getPayload();
-                if (p.hasNonNull("token") && m.getSessionId() != null) {   // réponse à NEW_GAME
-                    memoriser(m.getSessionId(), p.get("token").asText());
-                }
+                if (m.getSessionId() != null) sessionId = m.getSessionId();
                 EtatJeu e = new EtatJeu(
                         p.path("state").asText(),
                         p.path("word").asText(),
@@ -134,14 +154,17 @@ public class ClientReseau implements AutoCloseable {
                         p.hasNonNull("result") ? p.get("result").asText() : null,
                         p.hasNonNull("revealed") ? p.get("revealed").asText() : null);
                 if (e.etat().equals("GAGNEE") || e.etat().equals("PERDUE")) {
-                    oublier();   // partie finie : rien à reprendre
+                    sessionId = null;   // partie finie : rien à reprendre
                 }
-                ecouteur.surEtat(e);
+                l.surEtat(e);
             }
             case TypeMessage.ERROR -> {
                 String code = m.texte("code");
-                if ("UNKNOWN_SESSION".equals(code)) oublier();   // session expirée
-                ecouteur.surErreur(code, m.texte("message"));
+                if ("UNKNOWN_SESSION".equals(code) || "TIMEOUT".equals(code)) {
+                    sessionId = null;          // session expirée
+                    reprenables = List.of();
+                }
+                l.surErreur(code, m.texte("message"));
             }
             default -> { }
         }
@@ -151,30 +174,18 @@ public class ClientReseau implements AutoCloseable {
 
     private void envoyer(Message m) {
         if (out == null) {
-            ecouteur.surDeconnexion("Pas de connexion au serveur");
+            EcouteurClient l = ecouteur;
+            if (l != null) l.surDeconnexion("Pas de connexion au serveur");
             return;
         }
         envois.execute(() -> {
             try {
                 Framing.ecrire(out, Codec.encoder(m));
             } catch (IOException e) {
-                if (!ferme) ecouteur.surDeconnexion("Envoi impossible : " + e.getMessage());
+                EcouteurClient l = ecouteur;
+                if (!ferme && l != null) l.surDeconnexion("Envoi impossible : " + e.getMessage());
             }
         });
-    }
-
-    private void memoriser(String id, String token) {
-        sessionId = id;
-        jeton = token;
-        PREFS.put(CLE_SESSION, id);
-        PREFS.put(CLE_JETON, token);
-    }
-
-    private void oublier() {
-        sessionId = null;
-        jeton = null;
-        PREFS.remove(CLE_SESSION);
-        PREFS.remove(CLE_JETON);
     }
 
     private ObjectNode payload(String cle, String valeur) {

@@ -1,31 +1,30 @@
     package metier;
 
+    import java.util.Locale;
     import java.util.UUID;
 
     public class Joueur {
-        private final String identifiant;
         private final String pseudonyme;
 
         public Joueur(String pseudonyme) {
-            this.identifiant = UUID.randomUUID().toString();
             this.pseudonyme = pseudonyme;
         }
 
-        public String getIdentifiant() {
-            return this.identifiant;
+        public String getPseudonyme() {
+            return pseudonyme;
         }
 
-        public String getPseudonyme() {
-            return this.pseudonyme;
+        private String cle() {
+            return pseudonyme.toLowerCase(Locale.ROOT);
         }
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof Joueur j && identifiant.equals(j.identifiant);
+            return o instanceof Joueur j && cle().equals(j.cle());
         }
 
         @Override
         public int hashCode() {
-            return identifiant.hashCode();
+            return cle().hashCode();
         }
     }

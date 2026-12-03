@@ -3,16 +3,10 @@ package serveur;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import metier.Joueur;
-import metier.Partie;
-import metier.PartieMulti;
-import metier.Session;
+import metier.*;
 import metier.enums.EtatPartie;
 import metier.enums.ResultatCoup;
-import metier.exceptions.InvalidLetterException;
-import metier.exceptions.InvalidStateException;
-import metier.exceptions.PenduException;
-import metier.exceptions.PlayerNotAllowedException;
+import metier.exceptions.*;
 import protocole.exceptions.InvalidMessageException;
 import protocole.Codec;
 import protocole.Framing;
@@ -25,6 +19,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.Socket;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,6 +31,7 @@ public class ClientHandler implements Runnable {
     private final Serveur serveur;
     private DataInputStream in;
     private DataOutputStream out;
+    private int echecsAuth = 0;
 
     private Joueur joueur;   // créé au HELLO
     // sessions attachées à cette connexion (une connexion peut en porter plusieurs)
@@ -93,12 +89,12 @@ public class ClientHandler implements Runnable {
             if (!TypeMessage.REQUETES.contains(m.getType())) {
                 throw new InvalidMessageException("Type non autorisé côté client : " + m.getType());
             }
-            if (m.getType().equals(TypeMessage.HELLO)) {
-                hello(m);
+            if (m.getType().equals(TypeMessage.REGISTER) || m.getType().equals(TypeMessage.LOGIN)) {
+                authentifier(m);
                 return;
             }
             if (joueur == null) {
-                throw new InvalidStateException("HELLO est obligatoire avant toute autre requête");
+                throw new InvalidStateException("REGISTER ou LOGIN est obligatoire avant toute autre requête");
             }
             switch (m.getType()) {
                 case TypeMessage.NEW_GAME -> nouvellePartie(m);
@@ -119,12 +115,27 @@ public class ClientHandler implements Runnable {
 
     // ===== Requêtes =====
 
-    private void hello(Message m) {
+    private void authentifier(Message m) {
         if (joueur != null) {
-            throw new InvalidStateException("HELLO déjà effectué sur cette connexion");
+            throw new InvalidStateException("Déjà authentifié sur cette connexion");
         }
-        joueur = new Joueur(m.texte("pseudonym"));
-        envoyer(Message.welcome(joueur.getPseudonyme()));
+        String pseudo = m.texte("pseudonym");
+        String mdp = m.texte("password");
+        GestionnaireComptes comptes = serveur.getComptes();
+        try {
+            joueur = m.getType().equals(TypeMessage.REGISTER)
+                    ? comptes.inscrire(pseudo, mdp)
+                    : comptes.authentifier(pseudo, mdp);
+        } catch (AuthFailedException e) {
+            echecsAuth++;
+            try { Thread.sleep(300L * echecsAuth); } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+            throw e;   // devient ERROR AUTH_FAILED
+        }
+        List<String> reprenables = serveur.getGestionnaire().sessionsReprenables(joueur).stream()
+                .map(Session::getIdentifiant).toList();
+        envoyer(Message.welcome(m.getRequestId(), joueur.getPseudonyme(), reprenables));
     }
 
     private void nouvellePartie(Message m) {
@@ -135,14 +146,15 @@ public class ClientHandler implements Runnable {
         }
         Session s = serveur.getGestionnaire().creerPartie(joueur, nbJoueurs);
         attacher(s);
-        envoyer(etat(s, m.getRequestId(), null, true));   // contient le jeton
+        envoyer(etat(s, m.getRequestId(), null));
     }
 
     private void rejoindre(Message m) {
         Session s = serveur.getGestionnaire().rejoindrePartieParCode(m.texte("code"), joueur);
         attacher(s);
-        envoyer(etat(s, m.getRequestId(), null, true));   // contient le jeton
+        envoyer(etat(s, m.getRequestId(), null));
     }
+
 
     private void lettre(Message m) {
         Session s = sessionAttachee(m.getSessionId());
@@ -154,7 +166,7 @@ public class ClientHandler implements Runnable {
         // Rejouée avec le même request_id, la requête n'est exécutée qu'une fois
         ResultatCoup resultat = s.executerUneFois(m.getRequestId(),
                 () -> s.getPartie().proposerLettre(s, c));
-        envoyer(etat(s, m.getRequestId(), resultat, false));
+        envoyer(etat(s, m.getRequestId(), resultat));
     }
 
     private void mot(Message m) {
@@ -163,7 +175,7 @@ public class ClientHandler implements Runnable {
         // Rejouée avec le même request_id, la requête n'est exécutée qu'une fois
         ResultatCoup resultat = s.executerUneFois(m.getRequestId(),
                 () -> s.getPartie().proposerMot(s, proposition));
-        envoyer(etat(s, m.getRequestId(), resultat, false));
+        envoyer(etat(s, m.getRequestId(), resultat));
     }
 
     private void sauvegarder(Message m) {
@@ -173,15 +185,16 @@ public class ClientHandler implements Runnable {
             return Boolean.TRUE;
         });
         sessions.remove(s.getIdentifiant());
-        envoyer(etat(s, m.getRequestId(), null, false));
+        envoyer(etat(s, m.getRequestId(), null));
     }
 
     private void reprendre(Message m) {
-        // Vérifie id + jeton, reprend la session, et la retire à l'ancienne connexion éventuelle
-        Session s = serveur.reprendre(m.getSessionId(), m.texte("token"), this);
+        // Vérifie id, reprend la session, et la retire à l'ancienne connexion éventuelle
+        Session s = serveur.reprendre(m.getSessionId(), joueur, this);
+
         sessions.put(s.getIdentifiant(), s);
         s.setEcouteur(p -> pousser(s));   // remplace l'écouteur de l'ancienne connexion
-        envoyer(etat(s, m.getRequestId(), null, false));
+        envoyer(etat(s, m.getRequestId(), null));
     }
 
     // ===== Sessions attachées =====
@@ -214,12 +227,12 @@ public class ClientHandler implements Runnable {
         if (Thread.currentThread() == threadLecture) return;
         // Session reprise ailleurs ou sauvegardée : cette connexion n'en est plus propriétaire
         if (serveur.proprietaire(s.getIdentifiant()) != this) return;
-        sortie.add(etat(s, null, null, false));
+        sortie.add(etat(s, null, null));
     }
 
     // ===== Construction de la réponse STATE =====
 
-    private Message etat(Session s, Long requestId, ResultatCoup resultat, boolean avecJeton) {
+    private Message etat(Session s, Long requestId, ResultatCoup resultat) {
         Partie p = s.getPartie();
         ObjectNode n = JsonNodeFactory.instance.objectNode();
         synchronized (p) {   // instantané cohérent (les méthodes de Partie sont synchronized)
@@ -247,7 +260,7 @@ public class ClientHandler implements Runnable {
             }
         }
         if (resultat != null) n.put("result", resultat.name());
-        if (avecJeton) n.put("token", s.getJeton());
+
         return new Message(TypeMessage.STATE, requestId, s.getIdentifiant(), n);
     }
 

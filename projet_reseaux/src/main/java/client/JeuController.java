@@ -15,10 +15,7 @@ import javafx.scene.layout.HBox;
 
 import java.io.IOException;
 import java.net.URL;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 public class JeuController implements EcouteurClient {
 
@@ -33,7 +30,7 @@ public class JeuController implements EcouteurClient {
     @FXML private Label affichageErreurs;
     @FXML private ImageView imagePendu;
 
-    private final ClientReseau reseau = new ClientReseau(this);
+    private ClientReseau reseau;
     private final Map<Character, Button> boutons = new HashMap<>();
     private final Set<Character> lettresJouees = new HashSet<>();
     private Button derniereLettre;
@@ -78,19 +75,15 @@ public class JeuController implements EcouteurClient {
     }
 
     // Appelée par l'application une fois la fenêtre ouverte
-    public void demarrer(String hote, int port, String pseudonyme) {
-        Thread t = new Thread(() -> {
-            try {
-                reseau.connecter(hote, port, pseudonyme);
-                Platform.runLater(() -> commentaire.setText(
-                        "Connecté. Lancez une nouvelle partie" + (reseau.peutReprendre()
-                                ? " ou reprenez la précédente." : ".")));
-            } catch (IOException e) {
-                Platform.runLater(() -> commentaire.setText("Serveur injoignable : " + e.getMessage()));
-            }
-        }, "connexion");
-        t.setDaemon(true);
-        t.start();
+    public void demarrer(ClientReseau reseau, boolean reprendre) {
+        this.reseau = reseau;
+        reseau.setEcouteur(this);
+        if (reprendre) {
+            commentaire.setText("Reprise de la partie…");
+            reseau.reprendre();
+        } else {
+            commentaire.setText("Lancez une nouvelle partie.");
+        }
     }
 
     public void fermer() {
@@ -131,9 +124,7 @@ public class JeuController implements EcouteurClient {
     // ===== Réponses du serveur (thread réseau -> thread JavaFX) =====
 
     @Override
-    public void surWelcome(String pseudonyme) {
-        Platform.runLater(() -> commentaire.setText("Bienvenue " + pseudonyme + " !"));
-    }
+    public void surWelcome(String pseudonyme, List<String> reprenables) { }
 
     @Override
     public void surEtat(EtatJeu e) {

@@ -12,13 +12,13 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<BorderPane fx:id="rootPane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="620.0" style="-fx-background-color: #D5E8D4;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" >
+<BorderPane fx:id="rootPane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="620.0" style="-fx-background-color: #efefd0;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
    <center>
       <HBox maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="390.0" prefWidth="620.0" BorderPane.alignment="CENTER">
          <children>
             <VBox alignment="CENTER" prefHeight="200.0" prefWidth="100.0">
                <children>
-                  <Label fx:id="commentaire" alignment="CENTER" prefHeight="121.0" prefWidth="270.0" textAlignment="CENTER" textFill="#ff5100" textOverrun="CLIP" wrapText="true">
+                  <Label fx:id="commentaire" alignment="CENTER" prefHeight="121.0" prefWidth="270.0" textAlignment="CENTER" textFill="#033f63" textOverrun="CLIP" wrapText="true">
                      <font>
                         <Font size="18.0" />
                      </font>
@@ -57,132 +57,132 @@
                       <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                     </rowConstraints>
                      <children>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="A" textFill="#ff5100" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="A" textFill="#033f63" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="B" textFill="#ff5100" GridPane.columnIndex="1" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="B" textFill="#033f63" GridPane.columnIndex="1" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="C" textFill="#ff5100" GridPane.columnIndex="2" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="C" textFill="#033f63" GridPane.columnIndex="2" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="D" textFill="#ff5100" GridPane.columnIndex="3" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="D" textFill="#033f63" GridPane.columnIndex="3" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="E" textFill="#ff5100" GridPane.columnIndex="4" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="E" textFill="#033f63" GridPane.columnIndex="4" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="F" textFill="#ff5100" GridPane.columnIndex="5" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="F" textFill="#033f63" GridPane.columnIndex="5" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="G" textFill="#ff5100" GridPane.columnIndex="6" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="G" textFill="#033f63" GridPane.columnIndex="6" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="H" textFill="#ff5100" GridPane.columnIndex="7" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="H" textFill="#033f63" GridPane.columnIndex="7" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="I" textFill="#ff5100" GridPane.columnIndex="8" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="I" textFill="#033f63" GridPane.columnIndex="8" GridPane.halignment="CENTER" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="J" textFill="#ff5100" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="J" textFill="#033f63" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="K" textFill="#ff5100" GridPane.columnIndex="1" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="K" textFill="#033f63" GridPane.columnIndex="1" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="L" textFill="#ff5100" GridPane.columnIndex="2" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="L" textFill="#033f63" GridPane.columnIndex="2" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="M" textFill="#ff5100" GridPane.columnIndex="3" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="M" textFill="#033f63" GridPane.columnIndex="3" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="15.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="N" textFill="#ff5100" GridPane.columnIndex="4" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="N" textFill="#033f63" GridPane.columnIndex="4" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="O" textFill="#ff5100" GridPane.columnIndex="5" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="O" textFill="#033f63" GridPane.columnIndex="5" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="P" textFill="#ff5100" GridPane.columnIndex="6" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="P" textFill="#033f63" GridPane.columnIndex="6" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="Q" textFill="#ff5100" GridPane.columnIndex="7" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="Q" textFill="#033f63" GridPane.columnIndex="7" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="15.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="R" textFill="#ff5100" GridPane.columnIndex="8" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="R" textFill="#033f63" GridPane.columnIndex="8" GridPane.halignment="CENTER" GridPane.rowIndex="1" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="S" textFill="#ff5100" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="S" textFill="#033f63" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="T" textFill="#ff5100" GridPane.columnIndex="1" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="T" textFill="#033f63" GridPane.columnIndex="1" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="U" textFill="#ff5100" GridPane.columnIndex="2" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="U" textFill="#033f63" GridPane.columnIndex="2" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="V" textFill="#ff5100" GridPane.columnIndex="3" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="V" textFill="#033f63" GridPane.columnIndex="3" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="W" textFill="#ff5100" GridPane.columnIndex="4" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="W" textFill="#033f63" GridPane.columnIndex="4" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="14.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="Y" textFill="#ff5100" GridPane.columnIndex="6" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="Y" textFill="#033f63" GridPane.columnIndex="6" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="Z" textFill="#ff5100" GridPane.columnIndex="7" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" style="-fx-background-color: #7c9885;" text="Z" textFill="#033f63" GridPane.columnIndex="7" GridPane.halignment="CENTER" GridPane.rowIndex="2" GridPane.valignment="CENTER">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
                         </Button>
-                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="35.0" text="X" textFill="#ff5100" GridPane.columnIndex="5" GridPane.rowIndex="2">
+                        <Button alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" mnemonicParsing="false" onAction="#ChoisirLettre" prefHeight="35.0" prefWidth="37.0" style="-fx-background-color: #7c9885;" text="X" textFill="#033f63" GridPane.columnIndex="5" GridPane.rowIndex="2">
                            <font>
                               <Font name="Comic Sans MS Bold" size="16.0" />
                            </font>
@@ -207,7 +207,7 @@
                         <Insets top="-50.0" />
                      </VBox.margin>
                   </ImageView>
-                  <Label fx:id="affichageErreurs" prefHeight="68.0" prefWidth="123.0" textAlignment="CENTER" wrapText="true">
+                  <Label fx:id="affichageErreurs" prefHeight="68.0" prefWidth="123.0" textAlignment="CENTER" textFill="#033f63" wrapText="true">
                      <font>
                         <Font name="System Bold" size="14.0" />
                      </font>

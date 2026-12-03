@@ -101,6 +101,13 @@ public class Partie {
         }
     }
 
+    // Session déconnectée, non expirée, dans une partie non terminée
+    public synchronized boolean estReprenable(Session s) {
+        verifierAppartenance(s);
+        boolean terminee = (etat == EtatPartie.GAGNEE || etat == EtatPartie.PERDUE);
+        return !terminee && !s.estConnectee() && !s.estExpiree();
+    }
+
     public synchronized void reprendre(Session s) {
         verifierAppartenance(s);
         if (s.estExpiree()) {

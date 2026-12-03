@@ -10,29 +10,27 @@ import java.io.IOException;
 import java.util.List;
 
 public class AppPendu extends Application {
-
-    // ===== Paramètres modifiables =====
     private static final String HOTE_PAR_DEFAUT = "localhost";
     private static final int PORT_PAR_DEFAUT = 5000;
-    private static final String PSEUDONYME_PAR_DEFAUT = "Joueur";
 
     @Override
     public void start(Stage stage) throws IOException {
-        JeuController controleur = new JeuController();
-        FXMLLoader loader = new FXMLLoader(AppPendu.class.getResource("/fxml/jeu_pendu.fxml"));
-        loader.setController(controleur);     // le FXML n'a pas de fx:controller
-        Parent racine = loader.load();
+        ClientReseau reseau = new ClientReseau();
+
+        FXMLLoader loader = new FXMLLoader(AppPendu.class.getResource("/fxml/accueil_pendu.fxml"));
+        Scene scene = new Scene(loader.load());          // le loader crée AccueilController lui-même
+        AccueilController accueil = loader.getController();
 
         stage.setTitle("Jeu du pendu");
-        stage.setScene(new Scene(racine));
-        stage.setOnCloseRequest(e -> controleur.fermer());
+        stage.setScene(scene);
+        stage.setOnCloseRequest(e -> reseau.close());
         stage.show();
 
-        // Arguments facultatifs : hôte port pseudonyme
+        // Arguments facultatifs : hôte port
         List<String> args = getParameters().getRaw();
         String hote = args.size() > 0 ? args.get(0) : HOTE_PAR_DEFAUT;
         int port = args.size() > 1 ? Integer.parseInt(args.get(1)) : PORT_PAR_DEFAUT;
-        String pseudo = args.size() > 2 ? args.get(2) : PSEUDONYME_PAR_DEFAUT;
-        controleur.demarrer(hote, port, pseudo);
+
+        accueil.demarrer(reseau, hote, port);
     }
 }
