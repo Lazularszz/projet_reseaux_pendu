@@ -44,12 +44,14 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   réponse sont renvoyées avec leur `request_id` après `LOGIN` et `RESUME` (commande `reconnexion`).
   Le serveur ne les applique qu'une fois. La commande `perdre <lettre>` simule une réponse perdue
   pour la démonstration. L'interface graphique n'a pas ce rejeu.
+- **Forfait notifié** : à l'expiration d'une session, `Partie.expirer` notifie l'adversaire connecté.
+  Les propriétés `pendu.reprise` et `pendu.purge` raccourcissent les délais pour les tests.
 
 ## Restant à faire
 
 - Documentation : `PROTOCOLE.md` à mettre à jour (`HELLO` devient `REGISTER`/`LOGIN`, plus de jeton,
-  `resumable`, `AUTH_FAILED`, `USER_EXISTS`, `time_left`, usage de `TIMEOUT`, règles du chronomètre,
-  retrait de la mention « à implémenter » du rejeu).
+  `resumable`, `AUTH_FAILED`, `USER_EXISTS`, `time_left`, usage de `TIMEOUT`, règles du chronomètre, 
+  forfait notifié par un `STATE` spontané (§4.5), retrait de la mention « à implémenter » du rejeu).
 - Rédaction propre du compte rendu présentant l'architecture client-serveur, la spécification du protocole
   et les formats de messages, la machine à états, la gestion des erreurs, la gestion des sessions et des 
   déconnexions, ainsi que les principaux choix techniques et leur justification. `PROTOCOLE.md` répond
@@ -85,8 +87,6 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   n'a pas de `session_id`. Un nouveau `NEW_GAME` crée une deuxième partie (l'orpheline
   expirera) ; un nouveau `JOIN_GAME` échoue avec `PLAYER_NOT_ALLOWED`, la place étant prise par
   une session que le joueur ne connaît plus (elle reste visible dans `resumable` à la prochaine connexion).
-- Quand un joueur perd par forfait (expiration), son adversaire connecté n'est pas notifié :
-  `notifierTous` est privée dans `Partie`. Il le découvre à sa prochaine requête.
 - Le jar tout-en-un contient le serveur et le client console, mais pas l'interface graphique :
   JavaFX dépend du système d'exploitation, donc l'interface se lance avec `mvn javafx:run`.
 - Si les deux joueurs restent connectés sans jouer, le tour alterne indéfiniment à chaque délai.

@@ -5,7 +5,9 @@ Tests manuels faits avec le jar tout-en-un, serveur et clients sur la même mach
 La saisie se mélange parfois avec les affichages asynchrones du serveur.
 
 Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5,
-durée par défaut de 30 s pour le test 6, et `"-Dpendu.tour=5"` pour le test 7. L'affichage
+durée par défaut de 30 s pour le test 6, et `"-Dpendu.tour=5"` pour le test 7. Pour le test 8,  
+le serveur est lancé avec `"-Dpendu.reprise=10" "-Dpendu.purge=2" "-Dpendu.tour=0"` : une session  
+déconnectée expire après 10 secondes, et la purge passe toutes les 2 secondes. L'affichage
 `Session : <id>` à la création d'une partie a été ajouté en cours de série : les tests 1 à 3
 ne l'ont pas.
 
@@ -469,4 +471,37 @@ ERREUR TIMEOUT : Temps écoulé : votre tour est perdu.
 mot Mot : __a___ | état : EN_COURS | erreurs : 4 (reste 3) | temps : 5 s
     dragon
 Mot : dragon | état : GAGNEE | erreurs : 4 (reste 3) | coup : GAGNANT | mot complet : dragon
+```
+
+## Test 8 : forfait notifié
+
+Alice crée une partie à deux, Bob la rejoint, Alice joue une lettre puis est coupée (`Ctrl+C`).
+Bob voit la partie repasser `EN_ATTENTE`. Quand la session d'Alice expire (ici après 10 s),
+Alice perd par forfait et Bob reçoit aussitôt un `STATE` spontané : `PERDUE`, avec le mot révélé
+et `vainqueur : Bob (vous)`. Il n'a rien tapé entre-temps.
+Le bloc montre d'abord la console d'Alice (coupée par `Ctrl+C`), puis celle de Bob.
+
+```text
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
+Bienvenue Alice
+new 2
+Session : 97b953eb-6835-4ea1-847b-de10b72e7f50
+Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : V2G8UE | joueurs : ["Alice"]
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : CORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> 
+
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Bob secret2
+Bienvenue Bob
+join V2G8UE
+Session : 05214c1c-cad3-4bc6-967a-2e9f0a45168d
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+Mot : __a___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : V2G8UE | joueurs : ["Alice","Bob"]
+Mot : __a___ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : dragon | joueurs : ["Alice","Bob"] | vainqueur : Bob (vous)
 ```
