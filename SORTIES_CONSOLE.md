@@ -2,185 +2,471 @@
 
 Tests manuels faits avec le jar tout-en-un, serveur et clients sur la même machine
 (Windows, `localhost:5000`). Les clients sont coupés brutalement avec `Ctrl+C`.
+La saisie se mélange parfois avec les affichages asynchrones du serveur.
 
-## Test 1 : reprise en solo
+Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5,
+durée par défaut de 30 s pour le test 6, et `"-Dpendu.tour=5"` pour le test 7. L'affichage
+`Session : <id>` à la création d'une partie a été ajouté en cours de série : les tests 1 à 3
+ne l'ont pas.
 
-Après chaque coupure, `resume` restaure l'état exact (mot masqué, erreurs).
+## Test 1 : comptes
+
+Un `login` sur un compte inexistant est refusé (`AUTH_FAILED`), `register` crée le compte.
+Depuis une autre connexion : un pseudonyme déjà pris donne `USER_EXISTS`, un mauvais mot de passe
+`AUTH_FAILED`, et toute requête avant `register` ou `login` est refusée (`INVALID_STATE`).
 
 ```text
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
+ERREUR AUTH_FAILED : Pseudo ou mot de passe incorrect
+register Alice secret1
+Bienvenue Alice
+ 
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+register Alice autre1
+ERREUR USER_EXISTS : Pseudo déjà pris
+login Alice mauvais
+ERREUR AUTH_FAILED : Pseudo ou mot de passe incorrect
+new
+ERREUR INVALID_STATE : REGISTER ou LOGIN est obligatoire avant toute autre requête
+```
+
+## Test 2 : reprise en solo
+
+Après chaque coupure, `login` indique les parties reprenables du compte et `resume` restaure
+l'état exact (mot masqué, erreurs). Il n'y a plus de jeton : la session est reconnue grâce au
+compte. Une lettre déjà jouée avant la coupure donne `DEJA_PROPOSEE`.
+
+```text
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
 Bienvenue Alice
 new
-Session mémorisée : 43641e52-19d4-4ba4-8a80-fd7caf33ca0a / jeton : caWDmL6vjU0aaiAyRjak0A
-Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7)
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7)
 a
-Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE
 e
-Mot : ______ | état : EN_COURS | erreurs : 2 (reste 5) | coup : INCORRECTE
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
+Mot : _e_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : CORRECTE
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
 Bienvenue Alice
-resume 43641e52-19d4-4ba4-8a80-fd7caf33ca0a caWDmL6vjU0aaiAyRjak0A
-Mot : ______ | état : EN_COURS | erreurs : 2 (reste 5)
-s
-Mot : s____s | état : EN_COURS | erreurs : 2 (reste 5) | coup : CORRECTE
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
+Parties reprenables : ["b502fe83-f6df-4050-b8a8-9232182a1c18"]  (tapez 'resume <session_id>')
+resume
+Mot : _e_ | état : EN_COURS | erreurs : 1 (reste 6)
+j
+Mot : je_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : CORRECTE
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
 Bienvenue Alice
-resume 43641e52-19d4-4ba4-8a80-fd7caf33ca0a caWDmL6vjU0aaiAyRjak0A
-Mot : s____s | état : EN_COURS | erreurs : 2 (reste 5)
-o
-Mot : so___s | état : EN_COURS | erreurs : 2 (reste 5) | coup : CORRECTE
-mot souris
-Mot : souris | état : GAGNEE | erreurs : 2 (reste 5) | coup : GAGNANT | mot complet : souris
+Parties reprenables : ["b502fe83-f6df-4050-b8a8-9232182a1c18"]  (tapez 'resume <session_id>')
+resume b502fe83-f6df-4050-b8a8-9232182a1c18
+Mot : je_ | état : EN_COURS | erreurs : 1 (reste 6)
+e
+Mot : je_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE
+mot jeu
+Mot : jeu | état : GAGNEE | erreurs : 1 (reste 6) | coup : GAGNANT | mot complet : jeu
 ```
 
-## Test 2 : reprise à deux joueurs
+## Test 3 : reprise à deux joueurs
 
-Quand un joueur est coupé, l'adversaire reçoit `EN_ATTENTE` et ses coups sont refusés
-(`INVALID_STATE`). Au `resume`, la partie repasse `EN_COURS` chez les deux.
-
-```text
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
-Bienvenue Alice
-new 2
-Session mémorisée : cd4abff8-ed57-47db-b26f-3d806bf55846 / jeton : -yj_zHMulqH6-3wY1LEz6A
-Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : HXRL8B | joueurs : ["Alice"]
-Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
-a
-Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : CORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
-[Connexion perdue : Socket closed]
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
-Bienvenue Alice
-resume 48ec5208-e56e-4d47-9319-b53dc690e628 al5WswuJVRpT0efMGY3tNA
-Mot : __a___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : HXRL8B | joueurs : ["Alice","Bob"]
-d
-ERREUR INVALID_STATE : La partie n'est pas en cours : EN_ATTENTE
-
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Bob  
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
-Bienvenue Bob
-join HXRL8B
-Session mémorisée : 48ec5208-e56e-4d47-9319-b53dc690e628 / jeton : al5WswuJVRpT0efMGY3tNA
-Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
-Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
-Mot : __a___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : HXRL8B | joueurs : ["Alice","Bob"]
-e
-ERREUR INVALID_STATE : La partie n'est pas en cours : EN_ATTENTE
-Mot : __a___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : HXRL8B | joueurs : ["Alice","Bob"]
-d
-ERREUR PLAYER_NOT_ALLOWED : Session non attachée à cette connexion
-```
-
-## Test 2 bis : reprise d'une session depuis une autre connexion
-
-Alice a repris la session de Bob (avec son `session_id` et son jeton) par erreur. Le serveur
-l'accepte et détache la session de l'ancienne connexion : Bob reçoit ensuite
-`PLAYER_NOT_ALLOWED : Session non attachée à cette connexion` (section 7.5 du protocole).
+Alice crée une partie à deux (`new 2`), Bob la rejoint avec le code. Quand Alice est coupée, Bob
+voit la partie repasser `EN_ATTENTE` et ses coups sont refusés (`INVALID_STATE`). À la reprise
+d'Alice, la partie repasse `EN_COURS` chez les deux, et Alice n'a pas la main
+(`PLAYER_NOT_ALLOWED : Ce n'est pas votre tour`). La partie se termine par la règle de la
+dernière erreur : Bob commet la septième erreur, il perd et Alice gagne.
 
 ```text
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
 Bienvenue Alice
 new 2
-Session mémorisée : 46c26c51-f0d7-4d35-9185-278f87b75e7e / jeton : S19YuUfYcPmd_4vuIH4fVQ
-Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : QZH365 | joueurs : ["Alice"]
-Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
-a
-Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
-Bienvenue Alice
-resume 46c26c51-f0d7-4d35-9185-278f87b75e7e S19YuUfYcPmd_4vuIH4fVQ
-Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : false
-Mot : ______ | état : EN_COURS | erreurs : 2 (reste 5) | joueurs : ["Alice","Bob"] | votre tour : true
-mot souris
-Mot : souris | état : GAGNEE | erreurs : 2 (reste 5) | coup : GAGNANT | mot complet : souris | joueurs : ["Alice","Bob"] | vainqueur : Alice (vous)
-new 2
-Session mémorisée : 5ea91f0c-1c64-43bb-91a5-62ce3a389a49 / jeton : INOCNtC_EALOCBp6DgAWYA
-Mot : ____ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : SYZTSG | joueurs : ["Alice"]
+Mot : ____ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : 53BK3G | joueurs : ["Alice"]
 Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
 a
 Mot : __a_ | état : EN_COURS | erreurs : 0 (reste 7) | coup : CORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
-Mot : __a_ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true
-Mot : __a_ | état : EN_ATTENTE | erreurs : 1 (reste 6) | code : SYZTSG | joueurs : ["Alice","Bob"]
-e
-ERREUR INVALID_STATE : La partie n'est pas en cours : EN_ATTENTE
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
+Bienvenue Alice
+Parties reprenables : ["e8e69a1c-ab37-4ee4-8be6-3ce46b17a915"]  (tapez 'resume <session_id>')
+resume
+Mot : __a_ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
+c
+ERREUR PLAYER_NOT_ALLOWED : Ce n'est pas votre tour
 Mot : __a_ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true
 c
 Mot : c_a_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : CORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
-Mot : chat | état : GAGNEE | erreurs : 1 (reste 6) | mot complet : chat | joueurs : ["Alice","Bob"] | vainqueur : Bob
-
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Bob
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
+Mot : c_a_ | état : EN_COURS | erreurs : 2 (reste 5) | joueurs : ["Alice","Bob"] | votre tour : true
+e
+Mot : c_a_ | état : EN_COURS | erreurs : 3 (reste 4) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : c_a_ | état : EN_COURS | erreurs : 4 (reste 3) | joueurs : ["Alice","Bob"] | votre tour : true
+g
+Mot : c_a_ | état : EN_COURS | erreurs : 5 (reste 2) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : cha_ | état : EN_COURS | erreurs : 5 (reste 2) | joueurs : ["Alice","Bob"] | votre tour : true
+i
+Mot : cha_ | état : EN_COURS | erreurs : 6 (reste 1) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : cha_ | état : PERDUE | erreurs : 7 (reste 0) | mot complet : chat | joueurs : ["Alice","Bob"] | vainqueur : Alice (vous)
+ 
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Bob secret2
 Bienvenue Bob
-join QZH365
-Session mémorisée : 6467aa1d-d54b-4ddf-9a34-65cfa418e90b / jeton : yjRq_S37GwjNsCp3gqUQNw
-Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
-Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true
-Mot : ______ | état : EN_ATTENTE | erreurs : 1 (reste 6) | code : QZH365 | joueurs : ["Alice","Bob"]
-e
-ERREUR INVALID_STATE : La partie n'est pas en cours : EN_ATTENTE
-Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true
-e
-Mot : ______ | état : EN_COURS | erreurs : 2 (reste 5) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
-Mot : souris | état : GAGNEE | erreurs : 2 (reste 5) | mot complet : souris | joueurs : ["Alice","Bob"] | vainqueur : Alice
-join SYZTSG
-Session mémorisée : 40144d17-ebb4-4b8f-9c63-286e295aa514 / jeton : yxVEeVYtU5kiLAnMZ8V4cA
+join 53BK3G
 Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
 Mot : __a_ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
-e
+Mot : __a_ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : 53BK3G | joueurs : ["Alice","Bob"]
+b
+ERREUR INVALID_STATE : La partie n'est pas en cours : EN_ATTENTE
+Mot : __a_ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+b
 Mot : __a_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
-[Connexion perdue : Socket closed]
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Bob
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
-Bienvenue Bob
-resume 40144d17-ebb4-4b8f-9c63-286e295aa514 yxVEeVYtU5kiLAnMZ8V4cA
-Mot : __a_ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : false
 Mot : c_a_ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true
-mot chat
-Mot : chat | état : GAGNEE | erreurs : 1 (reste 6) | coup : GAGNANT | mot complet : chat | joueurs : ["Alice","Bob"] | vainqueur : Bob (vous)
+d
+Mot : c_a_ | état : EN_COURS | erreurs : 2 (reste 5) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : c_a_ | état : EN_COURS | erreurs : 3 (reste 4) | joueurs : ["Alice","Bob"] | votre tour : true
+f
+Mot : c_a_ | état : EN_COURS | erreurs : 4 (reste 3) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : c_a_ | état : EN_COURS | erreurs : 5 (reste 2) | joueurs : ["Alice","Bob"] | votre tour : true
+h
+Mot : cha_ | état : EN_COURS | erreurs : 5 (reste 2) | coup : CORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : cha_ | état : EN_COURS | erreurs : 6 (reste 1) | joueurs : ["Alice","Bob"] | votre tour : true
+j
+Mot : cha_ | état : PERDUE | erreurs : 7 (reste 0) | coup : PERDANT | mot complet : chat | joueurs : ["Alice","Bob"] | vainqueur : Alice
 ```
 
-## Test 3 : idempotence et messages invalides
+## Test 4 : propriété d'une session
 
-Une requête rejouée avec le même `request_id` renvoie la réponse mémorisée (la lettre n'est
-pas rejouée), y compris après une coupure et un `resume`. Les messages invalides renvoient
-`INVALID_MESSAGE` ou `INVALID_LETTER` sans fermer la connexion.
+Une session appartient à un compte. Bob ne peut pas reprendre celle d'Alice
+(`PLAYER_NOT_ALLOWED : Cette session n'est pas la vôtre`). Alice, elle, peut la reprendre depuis
+une autre connexion : la session est alors détachée de l'ancienne (section 7.5 du protocole), qui
+reçoit un dernier `STATE` puis `PLAYER_NOT_ALLOWED : Session non attachée à cette connexion` au
+coup suivant. Les `login Bob secret2` tapés par erreur montrent qu'un second `login` sur la même
+connexion est refusé (`INVALID_STATE`).
 
 ```text
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
 Bienvenue Alice
 new
-Session mémorisée : cdebc947-d6e6-416b-8fe7-d0c9077c7a66 / jeton : mP9-9PC3lNiCoIlFpIG0MQ
+Session : 948d1181-68f1-4660-8ef6-2d7b3133303d
 Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7)
 a
 Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : CORRECTE
-raw {"type":"LETTER","request_id":100,"session_id":"cdebc947-d6e6-416b-8fe7-d0c9077c7a66","payload":{"letter":"w"}}
-Mot : __a___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE
-raw {"type":"LETTER","request_id":100,"session_id":"cdebc947-d6e6-416b-8fe7-d0c9077c7a66","payload":{"letter":"w"}}
-Mot : __a___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE
-w
-Mot : __a___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE
-raw {"type":"LETTER","request_id":102,"session_id":"cdebc947-d6e6-416b-8fe7-d0c9077c7a66","payload":{"letter":"x"}}
-Mot : __a___ | état : EN_COURS | erreurs : 2 (reste 5) | coup : INCORRECTE
-PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target\pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000 Alice
-Commandes : new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id token] | raw <json> | quit
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7)
+b
+ERREUR PLAYER_NOT_ALLOWED : Session non attachée à cette connexion
+login Bob secret2
+ERREUR INVALID_STATE : Déjà authentifié sur cette connexion
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Bob secret2
+Bienvenue Bob
+resume 948d1181-68f1-4660-8ef6-2d7b3133303d
+ERREUR PLAYER_NOT_ALLOWED : Cette session n'est pas la vôtre
+ 
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
 Bienvenue Alice
-resume cdebc947-d6e6-416b-8fe7-d0c9077c7a66 mP9-9PC3lNiCoIlFpIG0MQ
-Mot : __a___ | état : EN_COURS | erreurs : 2 (reste 5)
-raw {"type":"LETTER","request_id":102,"session_id":"cdebc947-d6e6-416b-8fe7-d0c9077c7a66","payload":{"letter":"x"}}
-Mot : __a___ | état : EN_COURS | erreurs : 2 (reste 5) | coup : INCORRECTE
+resume 948d1181-68f1-4660-8ef6-2d7b3133303d
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7)
+login Bob secret2
+ERREUR INVALID_STATE : Déjà authentifié sur cette connexion
+d
+Mot : d_a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : CORRECTE
+```
+
+## Test 5 : idempotence et messages invalides
+
+Une requête renvoyée avec le même `request_id` renvoie la réponse mémorisée : la lettre n'est
+pas rejouée, y compris après une coupure et un `resume`. Les messages invalides renvoient
+`INVALID_MESSAGE` ou `INVALID_LETTER` sans fermer la connexion. Le client console filtre déjà
+`ab` ; la commande `raw` permet de montrer que le serveur le refuse aussi.
+
+```text
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
+Bienvenue Alice
+Parties reprenables : ["04eb419b-cb22-420e-bfdd-7c7dd84517ab"]  (tapez 'resume <session_id>')
+new
+Session : 5d4210ab-3e72-43ea-9252-8faae077dd34
+Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7)
+a
+Mot : __a_ | état : EN_COURS | erreurs : 0 (reste 7) | coup : CORRECTE
+raw {"type":"LETTER","request_id":100,"session_id":"5d4210ab-3e72-43ea-9252-8faae077dd34","payload":{"letter":"w"}}
+Mot : __a_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE
+raw {"type":"LETTER","request_id":100,"session_id":"5d4210ab-3e72-43ea-9252-8faae077dd34","payload":{"letter":"w"}}
+Mot : __a_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE
+w
+Mot : __a_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE
+raw {"type":"LETTER","request_id":102,"session_id":"5d4210ab-3e72-43ea-9252-8faae077dd34","payload":{"letter":"x"}}
+Mot : __a_ | état : EN_COURS | erreurs : 2 (reste 5) | coup : INCORRECTE
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
+Bienvenue Alice
+Parties reprenables : ["5d4210ab-3e72-43ea-9252-8faae077dd34","04eb419b-cb22-420e-bfdd-7c7dd84517ab"]  (tapez 'resume <session_id>')
+resume 5d4210ab-3e72-43ea-9252-8faae077dd34
+Mot : __a_ | état : EN_COURS | erreurs : 2 (reste 5)
+raw {"type":"LETTER","request_id":102,"session_id":"5d4210ab-3e72-43ea-9252-8faae077dd34","payload":{"letter":"x"}}
+Mot : __a_ | état : EN_COURS | erreurs : 2 (reste 5) | coup : INCORRECTE
 raw pas du json
 ERREUR INVALID_MESSAGE : JSON mal formé
 raw {"type":"TRUC","request_id":1}
 ERREUR INVALID_MESSAGE : Type inconnu : TRUC
-raw {"type":"LETTER","request_id":1,"session_id":"<id>","payload":{}}
+raw {"type":"LETTER","request_id":1,"session_id":"5d4210ab-3e72-43ea-9252-8faae077dd34","payload":{}}
 ERREUR INVALID_MESSAGE : 'letter' est obligatoire
 mot ab1
 ERREUR INVALID_LETTER : Un mot ne contient que des lettres.
+lettre ab
+Commande invalide : une seule lettre ou une commande connue
+lettre 1
+Commande invalide : une seule lettre ou une commande connue
+ab
+Commande invalide : une seule lettre ou une commande connue
+1
+ERREUR INVALID_LETTER : Une seule lettre est attendue.
+raw {"type":"LETTER","request_id":103,"session_id":"5d4210ab-3e72-43ea-9252-8faae077dd34","payload":{"letter":"1"}}
+ERREUR INVALID_LETTER : Une seule lettre est attendue.
+raw {"type":"LETTER","request_id":103,"session_id":"5d4210ab-3e72-43ea-9252-8faae077dd34","payload":{"letter":"ab"}}
+ERREUR INVALID_LETTER : Une seule lettre est attendue
+```
+
+## Test 6 : rejeu après une réponse perdue
+
+La commande `perdre <lettre>` envoie une lettre, laisse le serveur la traiter, jette la réponse
+et coupe la connexion. `reconnexion` rétablit la connexion (`LOGIN` puis `RESUME`) et renvoie la
+lettre avec le même `request_id`. Le `STATE` de la reprise montre que la lettre est déjà
+comptée ; le rejeu renvoie le résultat du coup d'origine, et le nombre d'erreurs n'augmente pas
+une deuxième fois.
+
+Le dernier `perdre j` est une nouvelle requête (nouvel `request_id`) sur une lettre déjà jouée :
+la réponse `DEJA_PROPOSEE` confirme que la première lettre `j` n'a été appliquée qu'une fois.
+
+```text
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Julie motdepasse
+Bienvenue Julie
+new
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | temps : 30 s
+a
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE | temps : 30 s
+perdre e
+[Réponse perdue, connexion coupée : tapez 'reconnexion']
+reconnexion
+[Rejeu de la requête 1796484413644 (LETTER)]
+Bienvenue Julie
+Parties reprenables : ["30a39054-a80a-45d8-bc82-3783dbbce939"]  (tapez 'resume <session_id>')
+Mot : _e_ | état : EN_COURS | erreurs : 1 (reste 6) | temps : 30 s
+Mot : _e_ | état : EN_COURS | erreurs : 1 (reste 6) | coup : CORRECTE | temps : 30 s
+b
+Mot : _e_ | état : EN_COURS | erreurs : 2 (reste 5) | coup : INCORRECTE | temps : 30 s
+perdre c
+[Réponse perdue, connexion coupée : tapez 'reconnexion']
+reconnexion
+[Rejeu de la requête 1796484413648 (LETTER)]
+Bienvenue Julie
+Parties reprenables : ["30a39054-a80a-45d8-bc82-3783dbbce939"]  (tapez 'resume <session_id>')
+Mot : _e_ | état : EN_COURS | erreurs : 3 (reste 4) | temps : 30 s
+Mot : _e_ | état : EN_COURS | erreurs : 3 (reste 4) | coup : INCORRECTE | temps : 30 s
+perdre j
+[Réponse perdue, connexion coupée : tapez 'reconnexion']
+reconnexion
+[Rejeu de la requête 1796484413651 (LETTER)]
+Bienvenue Julie
+Parties reprenables : ["30a39054-a80a-45d8-bc82-3783dbbce939"]  (tapez 'resume <session_id>')
+Mot : je_ | état : EN_COURS | erreurs : 3 (reste 4) | temps : 30 s
+Mot : je_ | état : EN_COURS | erreurs : 3 (reste 4) | coup : CORRECTE | temps : 30 s
+perdre j
+[Réponse perdue, connexion coupée : tapez 'reconnexion']
+reconnexion
+[Rejeu de la requête 1796484413654 (LETTER)]
+Bienvenue Julie
+Parties reprenables : ["30a39054-a80a-45d8-bc82-3783dbbce939"]  (tapez 'resume <session_id>')
+Mot : je_ | état : EN_COURS | erreurs : 3 (reste 4) | temps : 30 s
+Mot : je_ | état : EN_COURS | erreurs : 3 (reste 4) | coup : DEJA_PROPOSEE | temps : 30 s
+u
+Mot : jeu | état : GAGNEE | erreurs : 3 (reste 4) | coup : GAGNANT | mot complet : jeu
+```
+
+## Test 7 : chronomètre
+
+Serveur lancé avec `"-Dpendu.tour=5"` : chaque tour dure 5 secondes. Le `STATE` contient alors
+`temps` (secondes restantes du tour).
+
+### 7.1 En solo
+
+Chaque délai dépassé ajoute une erreur, jusqu'à la défaite. Un coup arrivé après l'échéance reçoit
+d'abord un `STATE` à jour (l'erreur est déjà comptée), puis `ERROR TIMEOUT`, et n'est pas appliqué.
+Le même coup renvoyé ensuite est accepté.
+
+```text
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
+Bienvenue Alice
+new
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 2 (reste 5) | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 3 (reste 4) | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 4 (reste 3) | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 5 (reste 2) | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 6 (reste 1) | temps : 5 s
+Mot : ___ | état : PERDUE | erreurs : 7 (reste 0) | mot complet : jeu
+new
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | temps : 5 s
+a
+Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE | temps : 5 s
+a
+Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE | temps : 2 s
+a
+Mot : ______ | état : EN_COURS | erreurs : 2 (reste 5) | temps : 5 s
+ERREUR TIMEOUT : Temps écoulé : votre tour est perdu.
+Mot : ______ | état : EN_COURS | erreurs : 3 (reste 4) | temps : 5 s
+b
+Mot : ______ | état : EN_COURS | erreurs : 4 (reste 3) | coup : INCORRECTE | temps : 5 s
+Mot : ______ | état : EN_COURS | erreurs : 5 (reste 2) | temps : 5 s
+s
+Mot : s____s | état : EN_COURS | erreurs : 5 (reste 2) | coup : CORRECTE | temps : 5 s
+o
+Mot : s____s | état : EN_COURS | erreurs : 6 (reste 1) | temps : 5 s
+ERREUR TIMEOUT : Temps écoulé : votre tour est perdu.
+o
+Mot : so___s | état : EN_COURS | erreurs : 6 (reste 1) | coup : CORRECTE | temps : 5 s
+Mot : so___s | état : PERDUE | erreurs : 7 (reste 0) | mot complet : souris
+```
+
+### 7.2 À deux joueurs
+
+Un délai dépassé fait passer le tour sans ajouter d'erreur. Un coup proposé hors de son tour est
+refusé (`PLAYER_NOT_ALLOWED`). Une lettre déjà proposée (`DEJA_PROPOSEE`) ne relance pas le
+chronomètre.
+
+```text
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
+Bienvenue Alice
+new 2
+Mot : ___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : KYK96H | joueurs : ["Alice"]
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+aMot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+a
+ERREUR PLAYER_NOT_ALLOWED : Ce n'est pas votre tour
+a
+ERREUR PLAYER_NOT_ALLOWED : Ce n'est pas votre tour
+a
+ERREUR PLAYER_NOT_ALLOWED : Ce n'est pas votre tour
+a
+ERREUR PLAYER_NOT_ALLOWED : Ce n'est pas votre tour
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+a
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+a
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE | joueurs : ["Alice","Bob"] | votre tour : true | temps : 4 s
+a
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE | joueurs : ["Alice","Bob"] | votre tour : true | temps : 4 s
+a
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE | joueurs : ["Alice","Bob"] | votre tour : true | temps : 4 s
+a
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE | joueurs : ["Alice","Bob"] | votre tour : true | temps : 3 s
+a
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE | joueurs : ["Alice","Bob"] | votre tour : true | temps : 3 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+mot motMot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+ 
+Mot : mot | état : GAGNEE | erreurs : 1 (reste 6) | coup : GAGNANT | mot complet : mot | joueurs : ["Alice","Bob"] | vainqueur : Alice (vous)
+ 
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Bob secret2
+Bienvenue Bob
+join  KYK96H
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+b
+ERREUR PLAYER_NOT_ALLOWED : Ce n'est pas votre tour
+b
+ERREUR PLAYER_NOT_ALLOWED : Ce n'est pas votre tour
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true | temps : 5 s
+Mot : ___ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : false | temps : 5 s
+Mot : mot | état : GAGNEE | erreurs : 1 (reste 6) | mot complet : mot | joueurs : ["Alice","Bob"] | vainqueur : Alice
+```
+
+### 7.3 Chronomètre et `DEJA_PROPOSEE`
+
+Une lettre déjà proposée n'est pas un coup valide : elle ne relance pas le chrono, `temps` continue
+de descendre (de 5 s à 1 s) jusqu'au dépassement. Le mot proposé trop tard (`mot dragon`) reçoit
+`TIMEOUT`, puis le même mot renvoyé est accepté.
+
+```text
+PS C:\Users\Thom5\Documents\M1\Réseaux\projet_réseaux_pendu\projet_reseaux> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole localhost 5000
+Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> | <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> | raw <json> | quit
+login Alice secret1
+Bienvenue Alice
+new
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | temps : 5 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : CORRECTE | temps : 5 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 4 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 4 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 3 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 3 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 3 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 3 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 2 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 2 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 2 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 2 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 1 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 1 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 1 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 1 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | coup : DEJA_PROPOSEE | temps : 1 s
+a
+Mot : __a___ | état : EN_COURS | erreurs : 1 (reste 6) | temps : 5 s
+ERREUR TIMEOUT : Temps écoulé : votre tour est perdu.
+a
+Mot : __a___ | état : EN_COURS | erreurs : 1 (reste 6) | coup : DEJA_PROPOSEE | temps : 3 s
+Mot : __a___ | état : EN_COURS | erreurs : 2 (reste 5) | temps : 5 s
+mot dragon
+Mot : __a___ | état : EN_COURS | erreurs : 3 (reste 4) | temps : 5 s
+ERREUR TIMEOUT : Temps écoulé : votre tour est perdu.
+mot Mot : __a___ | état : EN_COURS | erreurs : 4 (reste 3) | temps : 5 s
+    dragon
+Mot : dragon | état : GAGNEE | erreurs : 4 (reste 3) | coup : GAGNANT | mot complet : dragon
 ```
