@@ -131,7 +131,7 @@ jusqu'à l'arrivée du second joueur. Le mot est partagé et les joueurs propose
 
 - Celui qui **complète le mot** gagne. Il peut aussi proposer **le mot entier** (`WORD`) pendant son tour : exact, il gagne immédiatement ; faux, c'est une erreur de plus et le tour passe.
 - Si le pendu est complet, celui qui a commis la **dernière erreur** (lettre ou mot) perd, et l'autre gagne.
-- Si un joueur est déconnecté plus longtemps que le délai de reprise, il perd par **forfait**. L'adversaire, s'il est connecté, ne reçoit pas de notification : il le constate à sa prochaine requête (`INVALID_STATE`).
+- Si un joueur est déconnecté plus longtemps que le délai de reprise, il perd par **forfait**. L'adversaire, s'il est connecté, reçoit aussitôt un `STATE` spontané (`GAGNEE` ou `PERDUE`, avec `winner` et `you_won`)
 - Une lettre déjà proposée ne fait pas perdre son tour.
 
 Champs supplémentaires du `STATE` (parties à deux joueurs seulement) :
