@@ -25,6 +25,7 @@ public class Serveur {
     GestionnaireComptes getComptes() {
         return comptes;
     }
+
     // session_id -> connexion qui la possède actuellement
     private final Map<String, ClientHandler> proprietaires = new ConcurrentHashMap<>();
 
@@ -82,6 +83,7 @@ public class Serveur {
                 e.printStackTrace();   // la purge ne doit jamais s'arrêter
             }
         }, 1, 1, TimeUnit.MINUTES);
+        // Chronomètre : détecte les tours dépassés (même exécuteur que la purge)
         purge.scheduleAtFixedRate(() -> {
             try {
                 gestionnaire.verifierDelais();
