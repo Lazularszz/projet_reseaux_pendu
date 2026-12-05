@@ -214,7 +214,12 @@ public class ClientConsole {
                 }
             }
             case TypeMessage.STATE -> {
-                if (m.getSessionId() != null) sessionId = m.getSessionId();
+                if (m.getSessionId() != null) {
+                    if (!m.getSessionId().equals(sessionId)) {
+                        System.out.println("Session : " + m.getSessionId());   // nouvelle partie ou autre session
+                    }
+                    sessionId = m.getSessionId();
+                }
                 System.out.println("Mot : " + p.path("word").asText()
                         + " | état : " + p.path("state").asText()
                         + " | erreurs : " + p.path("errors").asInt()
