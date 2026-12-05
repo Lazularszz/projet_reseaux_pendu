@@ -19,7 +19,7 @@ public class GestionnaireParties {
     // CONSTANTES
     // ============================================================
     private static final int MAX_ERREURS_PAR_DEFAUT = 7;
-    private static final Duration DELAI_REPRISE_PAR_DEFAUT = Duration.ofDays(7);
+    private static final Duration DELAI_REPRISE_PAR_DEFAUT = delaiReprise();
     private static final Duration DELAI_PARTIE_TERMINEE_PAR_DEFAUT = Duration.ofMinutes(10);
     private static final String ALPHABET_CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int LONGUEUR_CODE = 6;
@@ -152,6 +152,12 @@ public class GestionnaireParties {
     private static Duration dureeTour() {
         long secondes = Long.getLong("pendu.tour", 30);
         return secondes > 0 ? Duration.ofSeconds(secondes) : null;
+    }
+
+    // 7 jours par défaut ; -Dpendu.reprise=<secondes> pour un autre délai (utile pour les tests)
+    private static Duration delaiReprise() {
+        long secondes = Long.getLong("pendu.reprise", Duration.ofDays(7).toSeconds());
+        return Duration.ofSeconds(Math.max(1, secondes));
     }
 
     // Appelée chaque seconde par le serveur

@@ -75,6 +75,7 @@ public class Serveur {
             t.setDaemon(true);
             return t;
         });
+        long periodePurge = Math.max(1, Long.getLong("pendu.purge", 60));   // secondes
         purge.scheduleAtFixedRate(() -> {
             try {
                 int n = gestionnaire.purgerExpirees();
@@ -82,7 +83,7 @@ public class Serveur {
             } catch (RuntimeException e) {
                 e.printStackTrace();   // la purge ne doit jamais s'arrêter
             }
-        }, 1, 1, TimeUnit.MINUTES);
+        }, periodePurge, periodePurge, TimeUnit.SECONDS);
         // Chronomètre : détecte les tours dépassés (même exécuteur que la purge)
         purge.scheduleAtFixedRate(() -> {
             try {
