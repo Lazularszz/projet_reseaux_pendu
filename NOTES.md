@@ -1,7 +1,7 @@
 # Notes de conception
 
 Le métier a été conçu pour que les extensions s'ajoutent sans réécrire l'existant, grâce aux
-points d'extension de `Partie` (`verifierCoupAutorise`, `apresCoup`, `apresExpiration`, `terminer`).
+points d'extension de `Partie` (`verifierCoupAutorise`, `apresCoup`, `apresExpiration`, `delaiDepasse`, `terminer`).
 
 ## Déjà réalisé
 
@@ -35,21 +35,26 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   Sur eduroam, la connexion échoue (isolation des clients Wi-Fi probable).
 - **IPv4 et IPv6** : le serveur écoute sur toutes les adresses de la machine ; testé en local
   (`127.0.0.1`, `::1`) et entre deux PC en IPv4 et en IPv6 (adresse globale).
+- **Chronomètre** : durée limite par tour (30 s par défaut, `-Dpendu.tour=<secondes>`, 0 pour
+  désactiver). `Partie` gère l'échéance et le point d'extension `delaiDepasse` : en solo le
+  dépassement compte une erreur, à deux le joueur perd son tour (`PartieMulti`). Une tâche du
+  serveur vérifie les délais chaque seconde, et le `STATE` contient `time_left`. Un coup arrivé
+  après l'échéance reçoit `TIMEOUT`.
 
 ## Restant à faire
 
 - Documentation à mettre à jour après les comptes : `PROTOCOLE.md` (`HELLO` devient `REGISTER`/`LOGIN`,
-  plus de jeton, `resumable`, `AUTH_FAILED`, `USER_EXISTS`), `README.md` (commandes de la console),
+  plus de jeton, `resumable`, `AUTH_FAILED`, `USER_EXISTS`),
   `SORTIES_CONSOLE.md` (à refaire avec le nouveau déroulement).
 - Rédaction propre du compte rendu présentant l'architecture client-serveur, la spécification du protocole
   et les formats de messages, la machine à états, la gestion des erreurs, la gestion des sessions et des 
   déconnexions, ainsi que les principaux choix techniques et leur justification. `PROTOCOLE.md` répond
   en grande partie à toutes ces questions, mais un compte rendu PDF serait bien plus avenant.
 - Interface graphique : l'écran de jeu ne gère que le solo (pas de partie à deux, ni de saisie du mot).
+- Interface graphique : afficher le temps restant (`time_left`) et réagir aux changements d'état
+  qui arrivent sans action du joueur (dépassement de délai).
 - Choix de la partie à reprendre : le serveur renvoie toute la liste, mais la console et l'interface
   reprennent la première.
-- Chronomètre : un champ de date dans `PartieMulti`, vérifié dans `verifierCoupAutorise`
-  (le code d'erreur `TIMEOUT` est déjà réservé).
 - Lobby : `partiesEnAttente()` dans le gestionnaire (un filtre sur `parties.values()`), et les
   messages `LIST_ROOMS` etc.
 - Chat, salles : de nouvelles classes et méthodes, diffusées via les écouteurs.
@@ -81,6 +86,8 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   `notifierTous` est privée dans `Partie`. Il le découvre à sa prochaine requête.
 - Le jar tout-en-un contient le serveur et le client console, mais pas l'interface graphique :
   JavaFX dépend du système d'exploitation, donc l'interface se lance avec `mvn javafx:run`.
+- Si les deux joueurs restent connectés sans jouer, le tour alterne indéfiniment à chaque délai.
+  Le chronomètre repart de zéro à la reprise d'une partie : il ne conserve pas le temps restant.
 
 ## Pistes d'amélioration
 
