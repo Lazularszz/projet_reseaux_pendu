@@ -12,7 +12,9 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.Socket;
+import java.util.Map;
 import java.util.Scanner;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class ClientConsole {
@@ -23,65 +25,96 @@ public class ClientConsole {
     // Partir de l'heure garantit qu'on ne retombe jamais sur un id déjà mémorisé par le serveur.
     private static final AtomicLong COMPTEUR_REQUETES = new AtomicLong(System.currentTimeMillis());
 
+    // Requêtes modifiantes (LETTER, WORD, SAVE) envoyées et pas encore répondues, triées par
+    // request_id. Après une reprise, on les renvoie avec le même request_id : le serveur
+    // ne les applique qu'une fois (Session.executerUneFois).
+    private static final Map<Long, Message> ENVOYEES = new ConcurrentSkipListMap<>();
+
+    private static String hote;
+    private static int port;
+    private static volatile Socket socket;
+    private static volatile DataOutputStream out;
+
     private static volatile String sessionId;
+    private static volatile String pseudo;       // identifiants mémorisés pour 'reconnexion'
+    private static volatile String motDePasse;
     private static volatile boolean ferme;
+    private static volatile boolean ignorerReponses;   // simule des réponses perdues (commande 'perdre')
 
     public static void main(String[] args) throws IOException {
-        String hote = args.length > 0 ? args[0] : HOTE_PAR_DEFAUT;
-        int port = args.length > 1 ? Integer.parseInt(args[1]) : PORT_PAR_DEFAUT;
+        hote = args.length > 0 ? args[0] : HOTE_PAR_DEFAUT;
+        port = args.length > 1 ? Integer.parseInt(args[1]) : PORT_PAR_DEFAUT;
 
-        try (Socket socket = new Socket(hote, port)) {
-            DataInputStream in = new DataInputStream(socket.getInputStream());
-            DataOutputStream out = new DataOutputStream(socket.getOutputStream());
-
-            demarrerLecture(in);
-
-            System.out.println("Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> "
-                    + "| <lettre> | mot <mot> | save | resume [session_id] | raw <json> | quit");
-            Scanner sc = new Scanner(System.in);
-            while (sc.hasNextLine()) {
-                String ligne = sc.nextLine().trim();
-                if (ligne.isEmpty()) continue;
-                if (ligne.equals("quit")) {
-                    ferme = true;
-                    break;
-                }
-                try {
-                    traiterCommande(out, ligne);
-                } catch (IllegalArgumentException e) {
-                    System.out.println("Commande invalide : " + e.getMessage());
-                }
+        connecter();
+        System.out.println("Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> "
+                + "| <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> "
+                + "| raw <json> | quit");
+        Scanner sc = new Scanner(System.in);
+        while (sc.hasNextLine()) {
+            String ligne = sc.nextLine().trim();
+            if (ligne.isEmpty()) continue;
+            if (ligne.equals("quit")) {
+                ferme = true;
+                break;
+            }
+            try {
+                traiterCommande(ligne);
+            } catch (IllegalArgumentException e) {
+                System.out.println("Commande invalide : " + e.getMessage());
+            } catch (IOException e) {
+                System.out.println("[Envoi impossible : " + e.getMessage() + " ; tapez 'reconnexion']");
             }
         }
+        fermerSocket();
     }
 
-    private static void traiterCommande(DataOutputStream out, String ligne) throws IOException {
+    private static void connecter() throws IOException {
+        Socket s = new Socket(hote, port);
+        socket = s;
+        out = new DataOutputStream(s.getOutputStream());
+        demarrerLecture(s, new DataInputStream(s.getInputStream()));
+    }
+
+    private static void fermerSocket() {
+        try {
+            Socket s = socket;
+            if (s != null) s.close();
+        } catch (IOException ignore) { }
+    }
+
+    private static void traiterCommande(String ligne) throws IOException {
         String[] mots = ligne.split("\\s+");
         switch (mots[0]) {
             case "register", "login" -> {
                 if (mots.length < 3) throw new IllegalArgumentException("usage : " + mots[0] + " <pseudo> <mdp>");
-                ObjectNode p = JsonNodeFactory.instance.objectNode();
-                p.put("pseudonym", mots[1]);
-                p.put("password", mots[2]);
+                pseudo = mots[1];
+                motDePasse = mots[2];
                 String type = mots[0].equals("register") ? TypeMessage.REGISTER : TypeMessage.LOGIN;
-                envoyer(out, new Message(type, prochainId(), null, p));
+                envoyer(new Message(type, prochainId(), null, identifiants()));
             }
             case "new" -> {
                 ObjectNode p = JsonNodeFactory.instance.objectNode();
                 if (mots.length > 1) p.put("players", Integer.parseInt(mots[1]));
-                envoyer(out, new Message(TypeMessage.NEW_GAME, prochainId(), null, p));
+                envoyer(new Message(TypeMessage.NEW_GAME, prochainId(), null, p));
             }
             case "join" -> {
                 if (mots.length < 2) throw new IllegalArgumentException("usage : join <code>");
-                envoyer(out, new Message(TypeMessage.JOIN_GAME, prochainId(), null,
+                envoyer(new Message(TypeMessage.JOIN_GAME, prochainId(), null,
                         payload("code", mots[1])));
             }
-            case "save" -> envoyer(out,
+            case "save" -> envoyerSuivi(
                     new Message(TypeMessage.SAVE, prochainId(), exigerSession(), null));
             case "resume" -> {
                 String id = mots.length > 1 ? mots[1] : exigerSession();
                 sessionId = id;
-                envoyer(out, new Message(TypeMessage.RESUME, prochainId(), id, null));
+                envoyer(new Message(TypeMessage.RESUME, prochainId(), id, null));
+            }
+            case "reconnexion" -> reconnecter();
+            case "perdre" -> {
+                if (mots.length < 2 || mots[1].length() != 1) {
+                    throw new IllegalArgumentException("usage : perdre <lettre>");
+                }
+                perdreLaReponse(mots[1]);
             }
             case "raw" -> {
                 String json = ligne.substring(3).trim();
@@ -90,35 +123,82 @@ public class ClientConsole {
             }
             case "mot" -> {
                 if (mots.length < 2) throw new IllegalArgumentException("usage : mot <mot>");
-                envoyer(out, new Message(TypeMessage.WORD, prochainId(), exigerSession(),
+                envoyerSuivi(new Message(TypeMessage.WORD, prochainId(), exigerSession(),
                         payload("word", mots[1])));
             }
             default -> {
                 if (ligne.length() != 1) {
                     throw new IllegalArgumentException("une seule lettre ou une commande connue");
                 }
-                envoyer(out, new Message(TypeMessage.LETTER, prochainId(), exigerSession(),
+                envoyerSuivi(new Message(TypeMessage.LETTER, prochainId(), exigerSession(),
                         payload("letter", ligne)));
             }
         }
     }
 
+    // ===== Reprise et rejeu =====
+
+    // Rouvre une connexion, se réauthentifie, reprend la session, puis renvoie les requêtes
+    // restées sans réponse avec leur request_id d'origine.
+    private static void reconnecter() throws IOException {
+        if (pseudo == null) throw new IllegalArgumentException("rien à rétablir : faites d'abord 'login'");
+        String id = exigerSession();
+        fermerSocket();
+        ignorerReponses = false;
+        connecter();
+        envoyer(new Message(TypeMessage.LOGIN, prochainId(), null, identifiants()));
+        envoyer(new Message(TypeMessage.RESUME, prochainId(), id, null));
+        for (Message m : ENVOYEES.values()) {
+            if (id.equals(m.getSessionId())) {
+                System.out.println("[Rejeu de la requête " + m.getRequestId() + " (" + m.getType() + ")]");
+                envoyer(m);
+            }
+        }
+    }
+
+    // Pour la démonstration : le serveur reçoit et traite la lettre, mais le client ne voit
+    // jamais la réponse, puis la connexion est coupée.
+    private static void perdreLaReponse(String lettre) throws IOException {
+        ignorerReponses = true;
+        envoyerSuivi(new Message(TypeMessage.LETTER, prochainId(), exigerSession(),
+                payload("letter", lettre)));
+        try {
+            Thread.sleep(300);   // laisse au serveur le temps de traiter et de répondre
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        fermerSocket();
+        System.out.println("[Réponse perdue, connexion coupée : tapez 'reconnexion']");
+    }
+
     // ===== Réception =====
 
-    private static void demarrerLecture(DataInputStream in) {
+    private static void demarrerLecture(Socket s, DataInputStream in) {
         Thread t = new Thread(() -> {
             try {
                 String json;
                 while ((json = Framing.lire(in)) != null) {
-                    afficher(Codec.decoder(json));
+                    if (ignorerReponses) continue;
+                    Message m = Codec.decoder(json);
+                    if (m.getRequestId() != null
+                            && (m.getType().equals(TypeMessage.STATE) || m.getType().equals(TypeMessage.ERROR))) {
+                        ENVOYEES.remove(m.getRequestId());   // la requête a reçu sa réponse
+                    }
+                    afficher(m);
                 }
-                System.out.println("[Connexion fermée par le serveur]");
+                if (actif(s)) System.out.println("[Connexion fermée par le serveur ; tapez 'reconnexion']");
             } catch (IOException e) {
-                if (!ferme) System.out.println("[Connexion perdue : " + e.getMessage() + "]");
+                if (actif(s)) System.out.println("[Connexion perdue : " + e.getMessage()
+                        + " ; tapez 'reconnexion']");
             }
         });
         t.setDaemon(true);
         t.start();
+    }
+
+    // Vrai si cette socket est toujours la connexion courante et que la fin n'est pas voulue
+    private static boolean actif(Socket s) {
+        return !ferme && !ignorerReponses && s == socket;
     }
 
     private static void afficher(Message m) {
@@ -130,7 +210,7 @@ public class ClientConsole {
                 if (reprenables.size() > 0) {
                     System.out.println("Parties reprenables : " + reprenables
                             + "  (tapez 'resume <session_id>')");
-                    sessionId = reprenables.get(0).asText();   // 'resume' seul reprend la première
+                    if (sessionId == null) sessionId = reprenables.get(0).asText();   // 'resume' seul reprend la première
                 }
             }
             case TypeMessage.STATE -> {
@@ -156,8 +236,21 @@ public class ClientConsole {
 
     // ===== Utilitaires =====
 
-    private static void envoyer(DataOutputStream out, Message m) throws IOException {
+    private static void envoyer(Message m) throws IOException {
         Framing.ecrire(out, Codec.encoder(m));
+    }
+
+    // Mémorise la requête avant l'envoi : si l'écriture échoue, elle sera rejouée à la reprise
+    private static void envoyerSuivi(Message m) throws IOException {
+        ENVOYEES.put(m.getRequestId(), m);
+        envoyer(m);
+    }
+
+    private static ObjectNode identifiants() {
+        ObjectNode p = JsonNodeFactory.instance.objectNode();
+        p.put("pseudonym", pseudo);
+        p.put("password", motDePasse);
+        return p;
     }
 
     private static ObjectNode payload(String cle, String valeur) {
