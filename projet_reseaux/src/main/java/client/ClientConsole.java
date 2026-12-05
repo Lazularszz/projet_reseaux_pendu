@@ -198,7 +198,7 @@ public class ClientConsole {
 
     // Vrai si cette socket est toujours la connexion courante et que la fin n'est pas voulue
     private static boolean actif(Socket s) {
-        return !ferme && !ignorerReponses && s == socket;
+        return !ferme && s == socket && !s.isClosed();
     }
 
     private static void afficher(Message m) {
