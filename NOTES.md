@@ -40,12 +40,16 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   dépassement compte une erreur, à deux le joueur perd son tour (`PartieMulti`). Une tâche du
   serveur vérifie les délais chaque seconde, et le `STATE` contient `time_left`. Un coup arrivé
   après l'échéance reçoit `TIMEOUT`.
+- **Rejeu après reprise** (client console) : les requêtes `LETTER`, `WORD` et `SAVE` restées sans
+  réponse sont renvoyées avec leur `request_id` après `LOGIN` et `RESUME` (commande `reconnexion`).
+  Le serveur ne les applique qu'une fois. La commande `perdre <lettre>` simule une réponse perdue
+  pour la démonstration. L'interface graphique n'a pas ce rejeu.
 
 ## Restant à faire
 
-- Documentation à mettre à jour après les comptes : `PROTOCOLE.md` (`HELLO` devient `REGISTER`/`LOGIN`,
-  plus de jeton, `resumable`, `AUTH_FAILED`, `USER_EXISTS`),
-  `SORTIES_CONSOLE.md` (à refaire avec le nouveau déroulement).
+- Documentation : `PROTOCOLE.md` à mettre à jour (`HELLO` devient `REGISTER`/`LOGIN`, plus de jeton,
+  `resumable`, `AUTH_FAILED`, `USER_EXISTS`, `time_left`, usage de `TIMEOUT`, règles du chronomètre,
+  retrait de la mention « à implémenter » du rejeu).
 - Rédaction propre du compte rendu présentant l'architecture client-serveur, la spécification du protocole
   et les formats de messages, la machine à états, la gestion des erreurs, la gestion des sessions et des 
   déconnexions, ainsi que les principaux choix techniques et leur justification. `PROTOCOLE.md` répond
@@ -53,14 +57,13 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - Interface graphique : l'écran de jeu ne gère que le solo (pas de partie à deux, ni de saisie du mot).
 - Interface graphique : afficher le temps restant (`time_left`) et réagir aux changements d'état
   qui arrivent sans action du joueur (dépassement de délai).
+- Interface graphique : rejeu des requêtes sans réponse après une reprise (le client console l'a déjà).
 - Choix de la partie à reprendre : le serveur renvoie toute la liste, mais la console et l'interface
   reprennent la première.
 - Lobby : `partiesEnAttente()` dans le gestionnaire (un filtre sur `parties.values()`), et les
   messages `LIST_ROOMS` etc.
 - Chat, salles : de nouvelles classes et méthodes, diffusées via les écouteurs.
 - Quitter définitivement : une méthode `quitter(Session)` dans `Partie`.
-- Après un `RESUME`, le client ne renvoie pas encore la dernière requête sans réponse (section 8
-  du protocole). Le serveur gère déjà l'idempotence : il ne manque que ce rejeu côté client.
 - Chiffrer les échanges (TLS) : voir « Limites connues ».
 
 ## Limites connues
@@ -96,3 +99,6 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   (les comptes sont déjà persistants).
 - **Liste « mes parties »** dans l'interface : afficher les sessions de `resumable` (partie, adversaire,
   état) et laisser choisir celle à reprendre.
+- **Dédoublonnage de `NEW_GAME` et `JOIN_GAME`** : mémoriser par compte le `request_id` et le
+  `session_id` créé, pour qu'une retransmission après coupure renvoie la même session au lieu d'en 
+  créer une autre. Les `request_id` doivent alors rester uniques d'une connexion à l'autre.
