@@ -296,7 +296,11 @@ public class Partie {
             return false;
         }
         s.marquerExpiree();
+        EtatPartie avant = etat;
         apresExpiration(s);
+        if (etat != avant) {
+            notifierTous();   // forfait : l'adversaire connecté apprend la fin de la partie
+        }
         return true;
     }
 

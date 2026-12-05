@@ -50,9 +50,8 @@ public class PartieMulti extends Partie {
         }
     }
 
-    // Forfait : le joueur resté dans la partie gagne.
-    // Si l'adversaire est connecté, il ne reçoit pas de notification immédiate (notifierTous est
-    // privée dans Partie) : il verra la fin de partie à sa prochaine requête.
+    // Forfait : le joueur resté dans la partie gagne. Partie notifie ensuite l'adversaire connecté
+    // (voir Partie.expirer).
     @Override
     protected void apresExpiration(Session s) {
         EtatPartie e = getEtat();
