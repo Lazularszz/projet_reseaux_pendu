@@ -104,6 +104,7 @@ public class ClientHandler implements Runnable {
                 case TypeMessage.SAVE -> sauvegarder(m);
                 case TypeMessage.QUIT -> abandonner(m);
                 case TypeMessage.RESUME -> reprendre(m);
+                case TypeMessage.LIST_ROOMS -> listerSalles(m);
                 default -> throw new InvalidMessageException("Type inconnu : " + m.getType());
             }
         } catch (PenduException e) {
@@ -145,9 +146,29 @@ public class ClientHandler implements Runnable {
         if (nbJoueurs < 1 || nbJoueurs > 2) {
             throw new InvalidMessageException("'players' doit valoir 1 ou 2");
         }
-        Session s = serveur.getGestionnaire().creerPartie(joueur, nbJoueurs);
+        Boolean pub = m.booleen("public");
+        boolean publique = pub != null && pub;
+        if (publique && nbJoueurs < 2) {
+            throw new InvalidMessageException("'public' n'a de sens que pour une partie à deux");
+        }
+        Session s = serveur.getGestionnaire().creerPartie(joueur, nbJoueurs, publique);
         attacher(s);
         envoyer(etat(s, m.getRequestId(), null));
+    }
+
+    private void listerSalles(Message m) {
+        ObjectNode p = JsonNodeFactory.instance.objectNode();
+        ArrayNode salles = p.putArray("rooms");
+        for (PartieMulti pm : serveur.getGestionnaire().sallesOuvertes(joueur)) {
+            List<Session> sessions = pm.getSessions();
+            if (sessions.isEmpty()) continue;
+            ObjectNode o = salles.addObject();
+            o.put("code", pm.getCode());
+            o.put("host", sessions.get(0).getJoueur().getPseudonyme());
+            o.put("players", sessions.size());
+            o.put("capacity", pm.getNbJoueursRequis());
+        }
+        envoyer(new Message(TypeMessage.ROOMS, m.getRequestId(), null, p));
     }
 
     private void rejoindre(Message m) {

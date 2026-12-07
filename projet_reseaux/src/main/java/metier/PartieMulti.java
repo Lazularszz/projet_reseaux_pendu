@@ -13,10 +13,17 @@ public class PartieMulti extends Partie {
     private final String code;
     private int indexTour;        // position, dans la liste des sessions, du joueur qui doit jouer
     private Session vainqueur;    // null tant que la partie n'est pas terminée
+    private final boolean publique;
 
     public PartieMulti(int numero, Mot mot, int nbJoueursRequis, int maxErreursAcceptees, String code) {
+        this(numero, mot, nbJoueursRequis, maxErreursAcceptees, code, false);
+    }
+
+    public PartieMulti(int numero, Mot mot, int nbJoueursRequis, int maxErreursAcceptees,
+                       String code, boolean publique) {
         super(numero, mot, nbJoueursRequis, maxErreursAcceptees);
         this.code = code;
+        this.publique = publique;
     }
 
     public String getCode() {
@@ -32,6 +39,13 @@ public class PartieMulti extends Partie {
     // Session gagnante (null tant que la partie n'est pas terminée)
     public synchronized Session getVainqueur() {
         return vainqueur;
+    }
+
+    // Salle ouverte (lobby) : publique, en attente d'un joueur, et son créateur est connecté
+    public synchronized boolean estOuverte() {
+        if (!publique || getEtat() != EtatPartie.EN_ATTENTE) return false;
+        List<Session> s = getSessions();
+        return !s.isEmpty() && s.size() < getNbJoueursRequis() && s.get(0).estConnectee();
     }
 
     @Override
@@ -72,9 +86,10 @@ public class PartieMulti extends Partie {
         indexTour = (indexTour + 1) % getNbJoueursRequis();   // le joueur perd son tour, sans erreur
     }
 
-    // Abandon : l'adversaire, s'il est encore dans la partie, gagne.
+    // Abandon : l'adversaire gagne, sauf si aucun coup n'a été joué (annulation, sans vainqueur)
     @Override
     protected void apresAbandon(Session s) {
+        if (!estDemarree()) return;
         Session autre = autreQue(s);
         if (autre != null && !autre.estExpiree()) {
             vainqueur = autre;

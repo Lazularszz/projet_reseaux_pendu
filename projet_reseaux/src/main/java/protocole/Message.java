@@ -38,6 +38,11 @@ public final class Message {
         return (n != null && n.isInt()) ? n.asInt() : null;
     }
 
+    public Boolean booleen(String champ) {
+        JsonNode n = payload.get(champ);
+        return (n != null && n.isBoolean()) ? n.asBoolean() : null;
+    }
+
     // ===== Construction de messages =====
 
     public static Message welcome(Long requestId, String pseudonyme, List<String> reprenables) {

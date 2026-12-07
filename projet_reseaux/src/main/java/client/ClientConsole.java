@@ -46,9 +46,9 @@ public class ClientConsole {
         port = args.length > 1 ? Integer.parseInt(args[1]) : PORT_PAR_DEFAUT;
 
         connecter();
-        System.out.println("Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> "
-                + "| <lettre> | mot <mot> | save | abandonner | resume [session_id] | reconnexion | perdre <lettre> "
-                + "| raw <json> | quit");
+        System.out.println("Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] [public] "
+                + "| join <code> | <lettre> | mot <mot> | save | abandonner | resume [session_id] | salles "
+                + "| reconnexion | perdre <lettre> | raw <json> | quit");
         Scanner sc = new Scanner(System.in);
         while (sc.hasNextLine()) {
             String ligne = sc.nextLine().trim();
@@ -95,6 +95,7 @@ public class ClientConsole {
             case "new" -> {
                 ObjectNode p = JsonNodeFactory.instance.objectNode();
                 if (mots.length > 1) p.put("players", Integer.parseInt(mots[1]));
+                if (mots.length > 2 && mots[2].equals("public")) p.put("public", true);
                 envoyer(new Message(TypeMessage.NEW_GAME, prochainId(), null, p));
             }
             case "join" -> {
@@ -128,6 +129,7 @@ public class ClientConsole {
                 envoyerSuivi(new Message(TypeMessage.WORD, prochainId(), exigerSession(),
                         payload("word", mots[1])));
             }
+            case "salles" -> envoyer(new Message(TypeMessage.LIST_ROOMS, prochainId(), null, null));
             default -> {
                 if (ligne.length() != 1) {
                     throw new IllegalArgumentException("une seule lettre ou une commande connue");
@@ -237,6 +239,19 @@ public class ClientConsole {
             }
             case TypeMessage.ERROR -> System.out.println("ERREUR " + p.path("code").asText()
                     + " : " + p.path("message").asText());
+            case TypeMessage.ROOMS -> {
+                JsonNode salles = p.path("rooms");
+                if (salles.isEmpty()) {
+                    System.out.println("Aucune salle ouverte.");
+                } else {
+                    for (JsonNode s : salles) {
+                        String code = s.path("code").asText();
+                        System.out.println("Salle " + code + " | hôte : " + s.path("host").asText()
+                                + " | joueurs : " + s.path("players").asInt() + "/" + s.path("capacity").asInt()
+                                + "  (tapez 'join " + code + "')");
+                    }
+                }
+            }
             default -> System.out.println("Message inattendu : " + m);
         }
     }

@@ -289,10 +289,11 @@ public class Partie {
     }
 
     // ===== Points d'extension (vides = comportement solo) =====
-// Redéfinis plus tard par une sous-classe : tour de jeu, chrono, forfait...
+    // Redéfinis plus tard par une sous-classe : tour de jeu, chrono, forfait...
     protected void verifierCoupAutorise(Session s) { }
     protected void apresCoup(Session s, ResultatCoup r) { }
     protected void apresExpiration(Session s) { }
+    protected synchronized boolean estDemarree() { return demarree; }
 
     // Fin de partie, utilisable aussi par une sous-classe (forfait, temps écoulé)
     protected void terminer(EtatPartie fin) {

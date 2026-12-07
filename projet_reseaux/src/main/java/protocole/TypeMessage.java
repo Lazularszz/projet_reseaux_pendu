@@ -15,14 +15,17 @@ public final class TypeMessage {
     public static final String QUIT = "QUIT";
     public static final String RESUME = "RESUME";
 
+    public static final String LIST_ROOMS = "LIST_ROOMS";
+    public static final String ROOMS = "ROOMS";
+
     // Serveur -> client
     public static final String WELCOME = "WELCOME";
     public static final String STATE = "STATE";
     public static final String ERROR = "ERROR";
 
     public static final Set<String> REQUETES =
-            Set.of(REGISTER, LOGIN, NEW_GAME, JOIN_GAME, LETTER, WORD, SAVE, QUIT, RESUME);
-    public static final Set<String> REPONSES = Set.of(WELCOME, STATE, ERROR);
+            Set.of(REGISTER, LOGIN, NEW_GAME, JOIN_GAME, LETTER, WORD, SAVE, QUIT, RESUME, LIST_ROOMS);
+    public static final Set<String> REPONSES = Set.of(WELCOME, STATE, ERROR, ROOMS);
 
     private TypeMessage() { }
 }

@@ -6,6 +6,7 @@ import metier.exceptions.UnknownGameException;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,18 +48,26 @@ public class GestionnaireParties {
     // CRÉATION DE PARTIE
     // ============================================================
     public Session creerPartie(Joueur joueur, int nbJoueursRequis) {
-        return creerPartie(joueur, nbJoueursRequis, dictionnaire.genererMot());
+        return creerPartie(joueur, nbJoueursRequis, false);
+    }
+
+    public Session creerPartie(Joueur joueur, int nbJoueursRequis, boolean publique) {
+        return creerPartie(joueur, nbJoueursRequis, dictionnaire.genererMot(), publique);
     }
 
     // Mot imposé par l'appelant (mode compétitif par exemple)
     public Session creerPartie(Joueur joueur, int nbJoueursRequis, Mot mot) {
+        return creerPartie(joueur, nbJoueursRequis, mot, false);
+    }
+
+    public Session creerPartie(Joueur joueur, int nbJoueursRequis, Mot mot, boolean publique) {
         if (nbJoueursRequis < 1) {
             throw new IllegalArgumentException("Nombre de joueurs invalide : " + nbJoueursRequis);
         }
         int numero = compteurParties.incrementAndGet();
         Partie partie = (nbJoueursRequis == 1)
                 ? creerSolo(numero, mot)
-                : creerMulti(numero, mot, nbJoueursRequis);
+                : creerMulti(numero, mot, nbJoueursRequis, publique);
 
         parties.put(numero, partie);
         partie.setDureeTour(DUREE_TOUR_PAR_DEFAUT);
@@ -77,13 +86,22 @@ public class GestionnaireParties {
      * L'opération putIfAbsent garantit de manière atomique que deux threads
      * créant une partie au même instant ne puissent jamais obtenir le même code.
      */
-    private PartieMulti creerMulti(int numero, Mot mot, int nbJoueurs) {
+    private PartieMulti creerMulti(int numero, Mot mot, int nbJoueurs, boolean publique) {
         PartieMulti multi;
         do {   // le code est réservé atomiquement
             multi = new PartieMulti(numero, mot, nbJoueurs,
-                    MAX_ERREURS_PAR_DEFAUT, tirerCode());
+                    MAX_ERREURS_PAR_DEFAUT, tirerCode(), publique);
         } while (partiesParCode.putIfAbsent(multi.getCode(), multi) != null);
         return multi;
+    }
+
+    // Lobby : salles publiques en attente d'un joueur, hors celles où se trouve déjà ce joueur
+    public List<PartieMulti> sallesOuvertes(Joueur joueur) {
+        return partiesParCode.values().stream()
+                .filter(PartieMulti::estOuverte)
+                .filter(m -> m.getSessions().stream().noneMatch(s -> s.getJoueur().equals(joueur)))
+                .sorted(Comparator.comparingInt(Partie::getNumero))
+                .toList();
     }
     // ============================================================
 

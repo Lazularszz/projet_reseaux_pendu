@@ -104,6 +104,9 @@ public final class Codec {
                         throw new InvalidMessageException("'players' doit être un entier >= 1");
                     }
                 }
+                if (m.getPayload().has("public") && m.booleen("public") == null) {
+                    throw new InvalidMessageException("'public' doit être un booléen");
+                }
             }
             case TypeMessage.JOIN_GAME -> {
                 exigerRequestId(m);
@@ -136,6 +139,7 @@ public final class Codec {
                 exigerRequestId(m);
                 exigerSessionId(m);
             }
+            case TypeMessage.LIST_ROOMS -> exigerRequestId(m);
             default -> { }
         }
     }
