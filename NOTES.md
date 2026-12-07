@@ -49,9 +49,6 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 
 ## Restant à faire
 
-- Documentation : `PROTOCOLE.md` à mettre à jour (`HELLO` devient `REGISTER`/`LOGIN`, plus de jeton,
-  `resumable`, `AUTH_FAILED`, `USER_EXISTS`, `time_left`, usage de `TIMEOUT`, règles du chronomètre, 
-  forfait notifié par un `STATE` spontané (§4.5), retrait de la mention « à implémenter » du rejeu).
 - Rédaction propre du compte rendu présentant l'architecture client-serveur, la spécification du protocole
   et les formats de messages, la machine à états, la gestion des erreurs, la gestion des sessions et des 
   déconnexions, ainsi que les principaux choix techniques et leur justification. `PROTOCOLE.md` répond
