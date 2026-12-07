@@ -12,6 +12,7 @@ public final class TypeMessage {
     public static final String LETTER = "LETTER";
     public static final String WORD = "WORD";
     public static final String SAVE = "SAVE";
+    public static final String QUIT = "QUIT";
     public static final String RESUME = "RESUME";
 
     // Serveur -> client
@@ -20,7 +21,7 @@ public final class TypeMessage {
     public static final String ERROR = "ERROR";
 
     public static final Set<String> REQUETES =
-            Set.of(REGISTER, LOGIN, NEW_GAME, JOIN_GAME, LETTER, WORD, SAVE, RESUME);
+            Set.of(REGISTER, LOGIN, NEW_GAME, JOIN_GAME, LETTER, WORD, SAVE, QUIT, RESUME);
     public static final Set<String> REPONSES = Set.of(WELCOME, STATE, ERROR);
 
     private TypeMessage() { }

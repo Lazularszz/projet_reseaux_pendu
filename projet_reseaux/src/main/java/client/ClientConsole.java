@@ -47,7 +47,7 @@ public class ClientConsole {
 
         connecter();
         System.out.println("Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] | join <code> "
-                + "| <lettre> | mot <mot> | save | resume [session_id] | reconnexion | perdre <lettre> "
+                + "| <lettre> | mot <mot> | save | abandonner | resume [session_id] | reconnexion | perdre <lettre> "
                 + "| raw <json> | quit");
         Scanner sc = new Scanner(System.in);
         while (sc.hasNextLine()) {
@@ -104,6 +104,8 @@ public class ClientConsole {
             }
             case "save" -> envoyerSuivi(
                     new Message(TypeMessage.SAVE, prochainId(), exigerSession(), null));
+            case "abandonner" -> envoyerSuivi(
+                    new Message(TypeMessage.QUIT, prochainId(), exigerSession(), null));
             case "resume" -> {
                 String id = mots.length > 1 ? mots[1] : exigerSession();
                 sessionId = id;

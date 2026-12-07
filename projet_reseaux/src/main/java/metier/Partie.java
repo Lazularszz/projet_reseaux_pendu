@@ -240,6 +240,19 @@ public class Partie {
         return r;
     }
 
+    // Abandon définitif (QUIT) : la partie se termine tout de suite, perdue pour celui qui quitte.
+    // Sur une partie déjà terminée, sans effet.
+    public synchronized void abandonner(Session s) {
+        verifierAppartenance(s);
+        if (etat == EtatPartie.GAGNEE || etat == EtatPartie.PERDUE) return;
+        verifierConnectee(s);
+        apresAbandon(s);                 // point d'extension
+        terminer(EtatPartie.PERDUE);
+        notifierTous();                  // l'adversaire connecté apprend la fin de la partie
+    }
+
+    protected void apresAbandon(Session s) { }
+
     private ResultatCoup appliquer(char lettre) {
         if (mot.contient(lettre)) {
             if (mot.estDecouvert()) {

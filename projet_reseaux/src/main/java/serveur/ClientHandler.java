@@ -102,6 +102,7 @@ public class ClientHandler implements Runnable {
                 case TypeMessage.LETTER -> lettre(m);
                 case TypeMessage.WORD -> mot(m);
                 case TypeMessage.SAVE -> sauvegarder(m);
+                case TypeMessage.QUIT -> abandonner(m);
                 case TypeMessage.RESUME -> reprendre(m);
                 default -> throw new InvalidMessageException("Type inconnu : " + m.getType());
             }
@@ -195,6 +196,16 @@ public class ClientHandler implements Runnable {
             return Boolean.TRUE;
         });
         sessions.remove(s.getIdentifiant());
+        envoyer(etat(s, m.getRequestId(), null));
+    }
+
+    private void abandonner(Message m) {
+        Session s = sessionAttachee(m.getSessionId());
+        // Rejouée avec le même request_id, la requête n'est exécutée qu'une fois
+        s.executerUneFois(m.getRequestId(), () -> {
+            s.getPartie().abandonner(s);
+            return Boolean.TRUE;
+        });
         envoyer(etat(s, m.getRequestId(), null));
     }
 

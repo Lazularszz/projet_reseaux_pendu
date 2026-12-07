@@ -89,7 +89,7 @@ public final class Codec {
                 String pseudo = m.texte("pseudonym");
                 if (pseudo == null || pseudo.isBlank() || pseudo.length() > PSEUDO_MAX) {
                     throw new InvalidMessageException(
-                            "'pseudonym' doit faire de 1 à " + PSEUDO_MAX + " caractères");
+                            "'pseudonym' est obligatoire et fait " + PSEUDO_MAX + " caractères au plus");
                 }
                 String mdp = m.texte("password");
                 if (mdp == null || mdp.isEmpty()) {
@@ -128,7 +128,7 @@ public final class Codec {
                 }
                 // Le contenu (lettres seulement) est contrôlé par le métier : INVALID_LETTER
             }
-            case TypeMessage.SAVE -> {
+            case TypeMessage.SAVE, TypeMessage.QUIT -> {
                 exigerRequestId(m);
                 exigerSessionId(m);
             }

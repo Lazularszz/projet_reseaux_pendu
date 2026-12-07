@@ -71,4 +71,13 @@ public class PartieMulti extends Partie {
     protected void delaiDepasse() {
         indexTour = (indexTour + 1) % getNbJoueursRequis();   // le joueur perd son tour, sans erreur
     }
+
+    // Abandon : l'adversaire, s'il est encore dans la partie, gagne.
+    @Override
+    protected void apresAbandon(Session s) {
+        Session autre = autreQue(s);
+        if (autre != null && !autre.estExpiree()) {
+            vainqueur = autre;
+        }
+    }
 }
