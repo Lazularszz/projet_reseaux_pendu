@@ -4,7 +4,7 @@ Tests manuels faits avec le jar tout-en-un, serveur et clients sur la même mach
 (Windows, `localhost:5000`). Les clients sont coupés brutalement avec `Ctrl+C`.
 La saisie se mélange parfois avec les affichages asynchrones du serveur.
 
-Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5, et 9,
+Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5, 9 et 1O,
 durée par défaut de 30 s pour le test 6, et `"-Dpendu.tour=5"` pour le test 7. Pour le test 8,  
 le serveur est lancé avec `"-Dpendu.reprise=10" "-Dpendu.purge=2" "-Dpendu.tour=0"` : une session  
 déconnectée expire après 10 secondes, et la purge passe toutes les 2 secondes. L'affichage
@@ -527,29 +527,32 @@ abandonner
 Mot : ____ | état : PERDUE | erreurs : 1 (reste 6) | mot complet : chat
 ```
 
-### 9.2 À deux joueurs
+### 9.2 À deux joueurs, après un coup
 
-Alice abandonne : Bob gagne par forfait et reçoit aussitôt un `STATE` spontané.
+Alice joue une lettre (erreur), puis abandonne : Bob gagne par forfait et reçoit aussitôt un
+`STATE` spontané.
 
 ```text
 # Alice
 login Alice secret1
 Bienvenue Alice
 new 2
-Session : 10e5669c-745c-40e3-9d09-208bf7f4368a
-Mot : ____ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : GVHD35 | joueurs : ["Alice"]
-Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+Session : ea00b9c0-848d-4afc-8a06-f0125e27b257
+Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : UM9XJ8 | joueurs : ["Alice"]
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+e
+Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE | joueurs : ["Alice","Bob"] | votre tour : false
 abandonner
-Mot : ____ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : chat | joueurs : ["Alice","Bob"] | vainqueur : Bob
-```
-```text
+Mot : ______ | état : PERDUE | erreurs : 1 (reste 6) | mot complet : dragon | joueurs : ["Alice","Bob"] | vainqueur : Bob
+
 # Bob
 login Bob secret2
 Bienvenue Bob
-join GVHD35
-Session : 90822377-3e1d-47d6-89cf-23bd077194d4
-Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
-Mot : ____ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : chat | joueurs : ["Alice","Bob"] | vainqueur : Bob (vous)
+join UM9XJ8
+Session : 50b4bd8b-dea1-4574-b556-7a1282524287
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : ______ | état : EN_COURS | erreurs : 1 (reste 6) | joueurs : ["Alice","Bob"] | votre tour : true
+Mot : ______ | état : PERDUE | erreurs : 1 (reste 6) | mot complet : dragon | joueurs : ["Alice","Bob"] | vainqueur : Bob (vous)
 ```
 
 ### 9.3 Abandon sur une partie déjà terminée
@@ -566,4 +569,70 @@ abandonner
 Mot : ______ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : souris
 abandonner
 Mot : ______ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : souris
+```
+
+### 9.4 Annulation : abandon avant tout coup
+
+Tant qu'aucun coup n'a été joué, abandonner n'est pas une défaite pour celui qui reste : la partie
+se termine à l'état `PERDUE` pour les deux joueurs, **sans vainqueur** (pas de champ `vainqueur`).
+
+```text
+# Alice
+login Alice secret1
+Bienvenue Alice
+new 2
+Session : b6bf7643-ee00-4a96-8650-8a4f9466c63b
+Mot : ____ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : B5R8FP | joueurs : ["Alice"]
+Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+abandonner
+Mot : ____ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : chat | joueurs : ["Alice","Bob"]
+
+# Bob
+login Bob secret2
+Bienvenue Bob
+join B5R8FP
+Session : afa01c0d-8ac3-4008-b170-986846402fa4
+Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : ____ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : chat | joueurs : ["Alice","Bob"]
+```
+
+## Test 10 : salles publiques et lobby
+
+Chronomètre désactivé (`"-Dpendu.tour=0"`). `new 2 public` crée une salle publique ; `salles` envoie
+`LIST_ROOMS` et affiche les salles ouvertes. Une salle est listée si elle est publique, en
+attente d'un second joueur, et si son créateur est connecté. Le créateur ne la voit pas dans sa
+propre liste. Une fois la salle pleine, elle disparaît de la liste. Une partie privée (`new 2`)
+n'est jamais listée. `new 1 public` est refusé par le serveur (`INVALID_MESSAGE`). La console exige
+le nombre de joueurs avant `public` : `new public` est refusé côté console.
+
+```text
+# Alice
+login Alice secret1
+Bienvenue Alice
+new 2 public
+Session : b69bcee0-167c-4819-99a6-8a453d314e6b
+Mot : ___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : C7LX87 | joueurs : ["Alice"]
+salles
+Aucune salle ouverte.
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+new 2
+Session : 6fabe185-209f-482f-a8ad-2e89cd3f58d5
+Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : 74BWC2 | joueurs : ["Alice"]
+new public
+Commande invalide : For input string: "public"
+new 1 public
+ERREUR INVALID_MESSAGE : 'public' n'a de sens que pour une partie à deux
+
+# Bob
+login Bob secret2
+Bienvenue Bob
+salles
+Salle C7LX87 | hôte : Alice | joueurs : 1/2  (tapez 'join C7LX87')
+join C7LX87
+Session : e3d589ac-86eb-4a0d-bb3e-a05df91c4c74
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
+salles
+Aucune salle ouverte.
+salles
+Aucune salle ouverte.
 ```

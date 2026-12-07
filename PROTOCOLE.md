@@ -34,7 +34,7 @@ Réception : lire exactement 4 octets (`readFully`), puis exactement N octets. U
 | Champ | Présence | Rôle |
 |---|---|---|
 | `type` | obligatoire | Type du message (voir section 4). |
-| `request_id` | obligatoire dans toutes les requêtes (`REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `LETTER`, `WORD`, `SAVE`, `QUIT`, `RESUME`) | Entier choisi par le client. Recopié dans la réponse. |
+| `request_id` | obligatoire dans toutes les requêtes (`REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `LETTER`, `WORD`, `SAVE`, `QUIT`, `RESUME`, `LIST_ROOMS`) | Entier choisi par le client. Recopié dans la réponse. |
 | `session_id` | obligatoire pour `LETTER`, `WORD`, `SAVE` et `RESUME` | Identifie la session visée. Public, non secret. |
 | `payload` | selon le type | Objet contenant les champs propres au message. |
 
@@ -50,16 +50,20 @@ Numérotation de `request_id` : pour les requêtes portant sur une session (`LET
 |---|---|---|---|
 | `REGISTER` | `pseudonym` (3 à 20 caractères `A-Z a-z 0-9 _`), `password` (6 caractères au moins) | `WELCOME` | `INVALID_MESSAGE` (champ absent ou format invalide), `INVALID_STATE` (déjà authentifié), `USER_EXISTS` |
 | `LOGIN` | `pseudonym`, `password` | `WELCOME` | `INVALID_MESSAGE`, `INVALID_STATE` (déjà authentifié), `AUTH_FAILED` |
-| `NEW_GAME` | `players` (entier, 1 ou 2, facultatif, défaut 1) | `STATE` | `INVALID_STATE` (pas authentifié), `INVALID_MESSAGE` |
+| `NEW_GAME` | `players` (entier, 1 ou 2, facultatif, défaut 1), `public` (booléen, facultatif, faux par défaut, réservé aux parties à deux) | `STATE` | `INVALID_STATE` (pas authentifié), `INVALID_MESSAGE` |
 | `JOIN_GAME` | `code` (texte, obligatoire) | `STATE` | `INVALID_STATE` (pas authentifié, ou partie terminée), `UNKNOWN_GAME`, `PLAYER_NOT_ALLOWED` (partie complète, ou joueur déjà dans la partie), `INVALID_MESSAGE` |
 | `LETTER` | `letter` (une seule lettre) | `STATE` | `INVALID_LETTER`, `INVALID_STATE`, `UNKNOWN_SESSION`, `PLAYER_NOT_ALLOWED` (dont : pas son tour), `TIMEOUT`, `INVALID_MESSAGE` |
 | `WORD` | `word` (texte, obligatoire) | `STATE` | `INVALID_LETTER` (autre chose que des lettres), `INVALID_STATE`, `UNKNOWN_SESSION`, `PLAYER_NOT_ALLOWED` (dont : pas son tour), `TIMEOUT`, `INVALID_MESSAGE` |
 | `SAVE` | aucun | `STATE` (état `SAUVEGARDEE`) | `UNKNOWN_SESSION`, `PLAYER_NOT_ALLOWED` |
+| `QUIT` | aucun | `STATE` (état `PERDUE`) | `UNKNOWN_SESSION`, `PLAYER_NOT_ALLOWED` |
 | `RESUME` | aucun (la session est désignée par `session_id`) | `STATE` | `INVALID_STATE` (pas authentifié), `UNKNOWN_SESSION`, `PLAYER_NOT_ALLOWED` (session d'un autre compte), `INVALID_MESSAGE` |
+| `LIST_ROOMS` | aucun | `ROOMS` | `INVALID_STATE` (pas authentifié) |
 
 **`REGISTER` ou `LOGIN` est obligatoire** : c'est le premier message de toute connexion, y compris avant un `RESUME`. Tout autre message reçu avant donne `INVALID_STATE`. `REGISTER` crée le compte et authentifie la connexion comme le fait `LOGIN` ; ils remplacent l'ancien `HELLO`. Une connexion ne s'authentifie qu'une fois : un second `REGISTER` ou `LOGIN` donne `INVALID_STATE`. Le pseudonyme sert d'identité (et de nom affiché dans les parties à deux) ; il est insensible à la casse (`Alice` et `alice` désignent le même compte). Après un échec d'authentification, le serveur attend 300 ms multipliées par le nombre d'échecs de la connexion avant de répondre, pour ralentir les essais successifs.
 
 `SAVE` met la partie de côté, sans l'abandonner. **`SAVE` ne ferme pas la connexion** : le client peut aussitôt créer ou reprendre une autre partie. Une fermeture de la socket sauvegarde toutes les sessions encore rattachées à la connexion. L'abandon définitif passe par `QUIT`.
+
+`QUIT` abandonne définitivement la partie désignée par `session_id` : elle se termine aussitôt à l'état `PERDUE` pour celui qui quitte, et le mot est révélé (`revealed`). En solo, il n'y a pas de vainqueur. À deux, si au moins un coup a été joué, l'adversaire gagne par forfait ; s'il est connecté, il reçoit immédiatement un `STATE` spontané (`PERDUE`, avec `winner` et `you_won`). Tant qu'aucun coup n'a été joué, l'abandon est une **annulation** : la partie se termine à l'état `PERDUE` sans `winner`, et l'adversaire connecté en est notifié de la même façon. Une partie `EN_ATTENTE` que personne d'autre n'a rejointe est simplement terminée : son code ne permet plus de la rejoindre (`INVALID_STATE`). La partie disparaît de `resumable` et est supprimée comme toute partie terminée (section 7.3). Sur une partie déjà terminée, `QUIT` est sans effet et renvoie l'état final, comme `SAVE`. La connexion reste ouverte. `QUIT` est dédoublonné par `request_id` comme `LETTER`, `WORD` et `SAVE` (section 8).
 
 `WORD` propose **le mot entier**, en solo comme à deux. Si le mot est exact, la partie est gagnée immédiatement par celui qui l'a proposé. S'il est faux, c'est une erreur de plus (sans cette pénalité, on pourrait deviner sans risque). Il suit les mêmes règles que `LETTER` : partie `EN_COURS`, et à son tour dans une partie à deux.
 
@@ -178,6 +182,25 @@ Le serveur envoie spontanément un `STATE` (sans `request_id`) à l'autre joueur
 Erreur supplémentaire : `PLAYER_NOT_ALLOWED` si une lettre ou un mot est proposé hors de son tour.
 
 Machine à états d'une partie à deux : `EN_ATTENTE` (un seul joueur connecté) passe à `EN_COURS` quand les deux sont connectés, puis à `GAGNEE` ou `PERDUE`. Si un joueur se déconnecte, la partie repasse à `EN_ATTENTE`, et à `SAUVEGARDEE` si les deux sont partis. `LETTER` et `WORD` ne sont acceptés qu'en `EN_COURS` et pour le joueur dont c'est le tour.
+
+### 4.6 Salles ouvertes (lobby)
+
+Une **salle** est une partie à deux joueurs en attente de son second joueur. Le **lobby** est l'état d'un client authentifié qui consulte les salles ouvertes : le serveur ne garde rien pour lui, c'est une simple requête.
+
+`NEW_GAME` avec `players` valant 2 et `public` valant `true` crée une salle **publique**. Sans `public` (ou à `false`), la partie reste privée : on ne la rejoint qu'avec son code, comme avant. `public` avec `players` valant 1 est refusé (`INVALID_MESSAGE`).
+
+`LIST_ROOMS` (sans payload, authentification obligatoire) renvoie `ROOMS` avec `rooms`, un tableau éventuellement vide d'objets :
+
+| Champ | Type | Description |
+|---|---|---|
+| `code` | texte | Code à donner à `JOIN_GAME`. |
+| `host` | texte | Pseudonyme du créateur. |
+| `players` | entier | Joueurs déjà dans la salle. |
+| `capacity` | entier | Joueurs requis (2). |
+
+Une salle est listée si elle est publique, `EN_ATTENTE`, pas pleine, et si son créateur est connecté. Les salles où se trouve déjà le demandeur ne sont pas listées. Les salles sont triées par ordre de création.
+
+On rejoint une salle avec `JOIN_GAME` et son code. Si elle s'est remplie entre la liste et la demande, la réponse est `PLAYER_NOT_ALLOWED`. La liste n'est pas poussée par le serveur : le client la redemande avec `LIST_ROOMS`. Quitter une salle se fait avec `QUIT` (section 4.1) : tant qu'aucun coup n'a été joué, c'est une annulation sans vainqueur.
 
 ## 5. Machine à états d'une partie
 
@@ -318,7 +341,7 @@ Deux tâches périodiques tournent côté serveur : la vérification des délais
 
 ## 10. Évolutions prévues (sans changer le format)
 
-- Salles et discussion : `LIST_ROOMS`, `CREATE_ROOM`, `JOIN_ROOM`, `LEAVE_ROOM`, `CHAT`.
+- Discussion : `CHAT`, adressé aux autres joueurs d'une partie, avant comme pendant le jeu.
 - Chiffrement du transport (TLS) : les messages, le framing et les erreurs restent identiques.
 
 ## 11. Sécurité et limites

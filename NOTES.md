@@ -50,7 +50,13 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - **Abandon** : `QUIT` (commande console `abandonner`). `Partie.abandonner` termine la partie à
   l'état `PERDUE` pour celui qui quitte ; `PartieMulti.apresAbandon` désigne l'adversaire comme
   vainqueur, et `notifierTous` le prévient. La partie n'est plus reprenable et est supprimée
-  comme les parties terminées (10 minutes). `QUIT` est dédoublonné par `request_id`.
+  comme les parties terminées (10 minutes). `QUIT` est dédoublonné par `request_id`. Tant qu'aucun 
+  coup n'est joué (`Partie.estDemarree`), `PartieMulti.apresAbandon` ne désigne pas de 
+  vainqueur : la partie est annulée.
+- **Salles et lobby** : `NEW_GAME` accepte `public` ; `PartieMulti.estOuverte` et
+  `GestionnaireParties.sallesOuvertes` filtrent les salles publiques en attente dont l'hôte est
+  connecté. `LIST_ROOMS` répond par `ROOMS`. Une salle est une partie à deux : pas de nouveaux
+  messages pour créer, rejoindre ou quitter (`NEW_GAME`, `JOIN_GAME`, `QUIT`).
 
 ## Restant à faire
 
@@ -64,9 +70,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - Interface graphique : rejeu des requêtes sans réponse après une reprise (le client console l'a déjà).
 - Choix de la partie à reprendre : le serveur renvoie toute la liste, mais la console et l'interface
   reprennent la première.
-- Lobby : `partiesEnAttente()` dans le gestionnaire (un filtre sur `parties.values()`), et les
-  messages `LIST_ROOMS` etc.
-- Chat, salles : de nouvelles classes et méthodes, diffusées via les écouteurs.
+- Chat : diffusé via les écouteurs.
 - Chiffrer les échanges (TLS) : voir « Limites connues ».
 
 ## Limites connues
