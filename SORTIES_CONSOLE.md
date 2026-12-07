@@ -4,7 +4,7 @@ Tests manuels faits avec le jar tout-en-un, serveur et clients sur la même mach
 (Windows, `localhost:5000`). Les clients sont coupés brutalement avec `Ctrl+C`.
 La saisie se mélange parfois avec les affichages asynchrones du serveur.
 
-Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5,
+Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5, et 9,
 durée par défaut de 30 s pour le test 6, et `"-Dpendu.tour=5"` pour le test 7. Pour le test 8,  
 le serveur est lancé avec `"-Dpendu.reprise=10" "-Dpendu.purge=2" "-Dpendu.tour=0"` : une session  
 déconnectée expire après 10 secondes, et la purge passe toutes les 2 secondes. L'affichage
@@ -504,4 +504,66 @@ Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bo
 Mot : __a___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
 Mot : __a___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : V2G8UE | joueurs : ["Alice","Bob"]
 Mot : __a___ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : dragon | joueurs : ["Alice","Bob"] | vainqueur : Bob (vous)
+```
+
+## Test 9 : abandon (`QUIT`)
+
+Chronomètre désactivé (`"-Dpendu.tour=0"`). La commande console `abandonner` envoie `QUIT`
+(la commande `quit` ferme la console).
+
+### 9.1 En solo
+
+L'abandon termine la partie tout de suite : état `PERDUE`, mot révélé, pas de vainqueur.
+
+```text
+login Alice secret1
+Bienvenue Alice
+new
+Session : 03d380ea-7f10-4b23-a12e-e85400797ab0
+Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7)
+e
+Mot : ____ | état : EN_COURS | erreurs : 1 (reste 6) | coup : INCORRECTE
+abandonner
+Mot : ____ | état : PERDUE | erreurs : 1 (reste 6) | mot complet : chat
+```
+
+### 9.2 À deux joueurs
+
+Alice abandonne : Bob gagne par forfait et reçoit aussitôt un `STATE` spontané.
+
+```text
+# Alice
+login Alice secret1
+Bienvenue Alice
+new 2
+Session : 10e5669c-745c-40e3-9d09-208bf7f4368a
+Mot : ____ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : GVHD35 | joueurs : ["Alice"]
+Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+abandonner
+Mot : ____ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : chat | joueurs : ["Alice","Bob"] | vainqueur : Bob
+```
+```text
+# Bob
+login Bob secret2
+Bienvenue Bob
+join GVHD35
+Session : 90822377-3e1d-47d6-89cf-23bd077194d4
+Mot : ____ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
+Mot : ____ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : chat | joueurs : ["Alice","Bob"] | vainqueur : Bob (vous)
+```
+
+### 9.3 Abandon sur une partie déjà terminée
+
+Sans effet : le serveur renvoie l'état final, sans erreur.
+
+```text
+login Alice secret1
+Bienvenue Alice
+new
+Session : 05ce642a-bf8f-4d27-a405-d28c66c491a7
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7)
+abandonner
+Mot : ______ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : souris
+abandonner
+Mot : ______ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : souris
 ```

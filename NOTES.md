@@ -1,7 +1,8 @@
 # Notes de conception
 
 Le métier a été conçu pour que les extensions s'ajoutent sans réécrire l'existant, grâce aux
-points d'extension de `Partie` (`verifierCoupAutorise`, `apresCoup`, `apresExpiration`, `delaiDepasse`, `terminer`).
+points d'extension de `Partie` (`verifierCoupAutorise`, `apresCoup`, `apresExpiration`, `delaiDepasse`, `apresAbandon`, 
+`terminer`).
 
 ## Déjà réalisé
 
@@ -17,7 +18,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - **Notifications à l'adversaire** : `Session.setEcouteur`, avec une file d'envoi par connexion
   côté serveur (une notification ne doit jamais écrire sur un socket pendant que la partie
   est verrouillée).
-- **Idempotence** : `Session.executerUneFois`, appelée par `ClientHandler` pour `LETTER`, `WORD` et `SAVE`.
+- **Idempotence** : `Session.executerUneFois`, appelée par `ClientHandler` pour `LETTER`, `WORD`, `SAVE`, et `QUIT`.
 - **Mot entier** (`WORD`) : `Partie.proposerMot`, qui réutilise les mêmes points d'extension
   que `proposerLettre`.
 - **Comptes** : `GestionnaireComptes` (inscription et connexion par pseudonyme et mot de passe).
@@ -40,12 +41,16 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   dépassement compte une erreur, à deux le joueur perd son tour (`PartieMulti`). Une tâche du
   serveur vérifie les délais chaque seconde, et le `STATE` contient `time_left`. Un coup arrivé
   après l'échéance reçoit `TIMEOUT`.
-- **Rejeu après reprise** (client console) : les requêtes `LETTER`, `WORD` et `SAVE` restées sans
+- **Rejeu après reprise** (client console) : les requêtes `LETTER`, `WORD`, `SAVE`, et `QUIT` restées sans
   réponse sont renvoyées avec leur `request_id` après `LOGIN` et `RESUME` (commande `reconnexion`).
   Le serveur ne les applique qu'une fois. La commande `perdre <lettre>` simule une réponse perdue
   pour la démonstration. L'interface graphique n'a pas ce rejeu.
 - **Forfait notifié** : à l'expiration d'une session, `Partie.expirer` notifie l'adversaire connecté.
   Les propriétés `pendu.reprise` et `pendu.purge` raccourcissent les délais pour les tests.
+- **Abandon** : `QUIT` (commande console `abandonner`). `Partie.abandonner` termine la partie à
+  l'état `PERDUE` pour celui qui quitte ; `PartieMulti.apresAbandon` désigne l'adversaire comme
+  vainqueur, et `notifierTous` le prévient. La partie n'est plus reprenable et est supprimée
+  comme les parties terminées (10 minutes). `QUIT` est dédoublonné par `request_id`.
 
 ## Restant à faire
 
@@ -62,7 +67,6 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - Lobby : `partiesEnAttente()` dans le gestionnaire (un filtre sur `parties.values()`), et les
   messages `LIST_ROOMS` etc.
 - Chat, salles : de nouvelles classes et méthodes, diffusées via les écouteurs.
-- Quitter définitivement : une méthode `quitter(Session)` dans `Partie`.
 - Chiffrer les échanges (TLS) : voir « Limites connues ».
 
 ## Limites connues

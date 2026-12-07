@@ -34,7 +34,7 @@ Réception : lire exactement 4 octets (`readFully`), puis exactement N octets. U
 | Champ | Présence | Rôle |
 |---|---|---|
 | `type` | obligatoire | Type du message (voir section 4). |
-| `request_id` | obligatoire dans toutes les requêtes (`REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `LETTER`, `WORD`, `SAVE`, `RESUME`) | Entier choisi par le client. Recopié dans la réponse. |
+| `request_id` | obligatoire dans toutes les requêtes (`REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `LETTER`, `WORD`, `SAVE`, `QUIT`, `RESUME`) | Entier choisi par le client. Recopié dans la réponse. |
 | `session_id` | obligatoire pour `LETTER`, `WORD`, `SAVE` et `RESUME` | Identifie la session visée. Public, non secret. |
 | `payload` | selon le type | Objet contenant les champs propres au message. |
 
@@ -59,7 +59,7 @@ Numérotation de `request_id` : pour les requêtes portant sur une session (`LET
 
 **`REGISTER` ou `LOGIN` est obligatoire** : c'est le premier message de toute connexion, y compris avant un `RESUME`. Tout autre message reçu avant donne `INVALID_STATE`. `REGISTER` crée le compte et authentifie la connexion comme le fait `LOGIN` ; ils remplacent l'ancien `HELLO`. Une connexion ne s'authentifie qu'une fois : un second `REGISTER` ou `LOGIN` donne `INVALID_STATE`. Le pseudonyme sert d'identité (et de nom affiché dans les parties à deux) ; il est insensible à la casse (`Alice` et `alice` désignent le même compte). Après un échec d'authentification, le serveur attend 300 ms multipliées par le nombre d'échecs de la connexion avant de répondre, pour ralentir les essais successifs.
 
-`SAVE` remplace le `QUIT` du sujet : il met la partie de côté, sans l'abandonner. **`SAVE` ne ferme pas la connexion** : le client peut aussitôt créer ou reprendre une autre partie. Une fermeture de la socket sauvegarde toutes les sessions encore rattachées à la connexion. L'abandon définitif est une évolution prévue (section 10).
+`SAVE` met la partie de côté, sans l'abandonner. **`SAVE` ne ferme pas la connexion** : le client peut aussitôt créer ou reprendre une autre partie. Une fermeture de la socket sauvegarde toutes les sessions encore rattachées à la connexion. L'abandon définitif passe par `QUIT`.
 
 `WORD` propose **le mot entier**, en solo comme à deux. Si le mot est exact, la partie est gagnée immédiatement par celui qui l'a proposé. S'il est faux, c'est une erreur de plus (sans cette pénalité, on pourrait deviner sans risque). Il suit les mêmes règles que `LETTER` : partie `EN_COURS`, et à son tour dans une partie à deux.
 
@@ -318,7 +318,6 @@ Deux tâches périodiques tournent côté serveur : la vérification des délais
 
 ## 10. Évolutions prévues (sans changer le format)
 
-- `QUIT` : abandon définitif d'une partie (suppression en solo, forfait de l'adversaire à deux).
 - Salles et discussion : `LIST_ROOMS`, `CREATE_ROOM`, `JOIN_ROOM`, `LEAVE_ROOM`, `CHAT`.
 - Chiffrement du transport (TLS) : les messages, le framing et les erreurs restent identiques.
 
