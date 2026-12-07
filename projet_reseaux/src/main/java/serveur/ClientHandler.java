@@ -24,14 +24,22 @@ import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.concurrent.TimeUnit;
 
 // Une instance par connexion cliente : lit les requêtes, appelle le métier, répond.
 public class ClientHandler implements Runnable {
+    private static final int CHAT_LONGUEUR_MAX = 200;
+    private static final int CHAT_MAX_PAR_FENETRE = 5;
+    private static final long CHAT_FENETRE_NS = TimeUnit.SECONDS.toNanos(10);
+
     private final Socket socket;
     private final Serveur serveur;
     private DataInputStream in;
     private DataOutputStream out;
     private int echecsAuth = 0;
+    private final Deque<Long> envoisChat = new ArrayDeque<>();   // lu et écrit par le seul thread de lecture
 
     private Joueur joueur;   // créé à REGISTER ou LOGIN
     // sessions attachées à cette connexion (une connexion peut en porter plusieurs)
@@ -105,6 +113,7 @@ public class ClientHandler implements Runnable {
                 case TypeMessage.QUIT -> abandonner(m);
                 case TypeMessage.RESUME -> reprendre(m);
                 case TypeMessage.LIST_ROOMS -> listerSalles(m);
+                case TypeMessage.CHAT -> discuter(m);
                 default -> throw new InvalidMessageException("Type inconnu : " + m.getType());
             }
         } catch (PenduException e) {
@@ -175,6 +184,7 @@ public class ClientHandler implements Runnable {
         Session s = serveur.getGestionnaire().rejoindrePartieParCode(m.texte("code"), joueur);
         attacher(s);
         envoyer(etat(s, m.getRequestId(), null));
+        rejouerHistorique(s);
     }
 
 
@@ -236,7 +246,64 @@ public class ClientHandler implements Runnable {
 
         sessions.put(s.getIdentifiant(), s);
         s.setEcouteur(p -> pousser(s));   // remplace l'écouteur de l'ancienne connexion
+        s.setEcouteurChat(c -> pousserChat(s, c));
         envoyer(etat(s, m.getRequestId(), null));
+        rejouerHistorique(s);
+    }
+
+    private void discuter(Message m) {
+        Session s = sessionAttachee(m.getSessionId());
+        String texte = m.texte("text");
+        if (texte == null) {
+            throw new InvalidMessageException("'text' est obligatoire");
+        }
+        texte = texte.strip();
+        if (texte.isEmpty() || texte.length() > CHAT_LONGUEUR_MAX) {
+            throw new InvalidMessageException("'text' doit faire de 1 à " + CHAT_LONGUEUR_MAX + " caractères");
+        }
+        if (!(s.getPartie() instanceof PartieMulti pm)) {
+            throw new InvalidStateException("Le chat n'existe que dans les parties à deux");
+        }
+        limiterDebitChat();
+        int livres = pm.discuter(s, texte);
+        ObjectNode p = JsonNodeFactory.instance.objectNode();
+        p.put("delivered", livres);
+        envoyer(new Message(TypeMessage.CHAT_OK, m.getRequestId(), s.getIdentifiant(), p));
+    }
+
+    // Au plus 5 messages par fenêtre glissante de 10 secondes, pour cette connexion
+    private void limiterDebitChat() {
+        long maintenant = System.nanoTime();
+        while (!envoisChat.isEmpty() && maintenant - envoisChat.peekFirst() > CHAT_FENETRE_NS) {
+            envoisChat.removeFirst();
+        }
+        if (envoisChat.size() >= CHAT_MAX_PAR_FENETRE) {
+            throw new RateLimitedException("Trop de messages : 5 au plus toutes les 10 secondes");
+        }
+        envoisChat.addLast(maintenant);
+    }
+
+    // Appelé par la partie (verrouillée) : ne fait que placer le message dans la file d'envoi
+    private void pousserChat(Session s, MessageChat c) {
+        if (serveur.proprietaire(s.getIdentifiant()) != this) return;
+        sortie.add(messageChat(s, c, false));
+    }
+
+    // À l'arrivée dans une partie à deux : les derniers messages, dans l'ordre
+    private void rejouerHistorique(Session s) {
+        if (s.getPartie() instanceof PartieMulti pm) {
+            for (MessageChat c : pm.getHistorique()) {
+                sortie.add(messageChat(s, c, true));
+            }
+        }
+    }
+
+    private Message messageChat(Session destinataire, MessageChat c, boolean historique) {
+        ObjectNode p = JsonNodeFactory.instance.objectNode();
+        p.put("from", c.auteur());
+        p.put("text", c.texte());
+        if (historique) p.put("history", true);
+        return new Message(TypeMessage.CHAT_MESSAGE, null, destinataire.getIdentifiant(), p);
     }
 
     // ===== Sessions attachées =====
@@ -244,6 +311,7 @@ public class ClientHandler implements Runnable {
     private void attacher(Session s) {
         sessions.put(s.getIdentifiant(), s);
         s.setEcouteur(p -> pousser(s));
+        s.setEcouteurChat(c -> pousserChat(s, c));
         serveur.enregistrer(s, this);
     }
 

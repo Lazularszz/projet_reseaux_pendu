@@ -18,14 +18,18 @@ public final class TypeMessage {
     public static final String LIST_ROOMS = "LIST_ROOMS";
     public static final String ROOMS = "ROOMS";
 
+    public static final String CHAT = "CHAT";
+    public static final String CHAT_OK = "CHAT_OK";
+    public static final String CHAT_MESSAGE = "CHAT_MESSAGE";
+
     // Serveur -> client
     public static final String WELCOME = "WELCOME";
     public static final String STATE = "STATE";
     public static final String ERROR = "ERROR";
 
     public static final Set<String> REQUETES =
-            Set.of(REGISTER, LOGIN, NEW_GAME, JOIN_GAME, LETTER, WORD, SAVE, QUIT, RESUME, LIST_ROOMS);
-    public static final Set<String> REPONSES = Set.of(WELCOME, STATE, ERROR, ROOMS);
+            Set.of(REGISTER, LOGIN, NEW_GAME, JOIN_GAME, LETTER, WORD, SAVE, QUIT, RESUME, LIST_ROOMS, CHAT);
+    public static final Set<String> REPONSES = Set.of(WELCOME, STATE, ERROR, ROOMS, CHAT_OK, CHAT_MESSAGE);
 
     private TypeMessage() { }
 }

@@ -139,6 +139,13 @@ public final class Codec {
                 exigerRequestId(m);
                 exigerSessionId(m);
             }
+            case TypeMessage.CHAT -> {
+                exigerRequestId(m);
+                exigerSessionId(m);
+                if (m.texte("text") == null) {
+                    throw new InvalidMessageException("'text' est obligatoire");
+                }
+            }
             case TypeMessage.LIST_ROOMS -> exigerRequestId(m);
             default -> { }
         }

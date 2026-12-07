@@ -3,6 +3,9 @@ package metier;
 import metier.enums.EtatPartie;
 import metier.enums.ResultatCoup;
 import metier.exceptions.PlayerNotAllowedException;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import metier.exceptions.InvalidStateException;
 
 import java.util.List;
 
@@ -10,10 +13,13 @@ import java.util.List;
 // Celui qui complète le mot gagne ; si le pendu est complet, celui qui a fait la dernière erreur perd.
 // Tout passe par les points d'extension de Partie.
 public class PartieMulti extends Partie {
+    private static final int HISTORIQUE_MAX = 20;
+
     private final String code;
     private int indexTour;        // position, dans la liste des sessions, du joueur qui doit jouer
     private Session vainqueur;    // null tant que la partie n'est pas terminée
     private final boolean publique;
+    private final Deque<MessageChat> historique = new ArrayDeque<>();
 
     public PartieMulti(int numero, Mot mot, int nbJoueursRequis, int maxErreursAcceptees, String code) {
         this(numero, mot, nbJoueursRequis, maxErreursAcceptees, code, false);
@@ -46,6 +52,36 @@ public class PartieMulti extends Partie {
         if (!publique || getEtat() != EtatPartie.EN_ATTENTE) return false;
         List<Session> s = getSessions();
         return !s.isEmpty() && s.size() < getNbJoueursRequis() && s.get(0).estConnectee();
+    }
+
+    // Envoie le message aux autres joueurs connectés (et le garde dans l'historique).
+// Renvoie le nombre de destinataires connectés.
+    public synchronized int discuter(Session expediteur, String texte) {
+        if (expediteur.getPartie() != this) {
+            throw new PlayerNotAllowedException("Session étrangère à cette partie");
+        }
+        if (!expediteur.estConnectee()) {
+            throw new PlayerNotAllowedException("Session déconnectée");
+        }
+        EtatPartie e = getEtat();
+        if (e == EtatPartie.GAGNEE || e == EtatPartie.PERDUE) {
+            throw new InvalidStateException("La partie est terminée");
+        }
+        MessageChat message = new MessageChat(expediteur.getJoueur().getPseudonyme(), texte);
+        historique.addLast(message);
+        if (historique.size() > HISTORIQUE_MAX) historique.removeFirst();
+        int livres = 0;
+        for (Session s : getSessions()) {
+            if (s != expediteur && s.estConnectee()) {
+                s.notifierChat(message);   // l'écouteur ne fait que placer le message dans une file
+                livres++;
+            }
+        }
+        return livres;
+    }
+
+    public synchronized List<MessageChat> getHistorique() {
+        return List.copyOf(historique);
     }
 
     @Override

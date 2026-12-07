@@ -28,6 +28,12 @@ public class Session {
             return size() > NB_REPONSES_MEMORISEES;
         }
     };
+    private volatile Consumer<MessageChat> ecouteurChat = c -> { };
+    public void setEcouteurChat(Consumer<MessageChat> e) {
+        this.ecouteurChat = (e == null) ? c -> { } : e;
+    }
+
+    /* package-private */ void notifierChat(MessageChat c) { ecouteurChat.accept(c); }
 
     /* package-private */ Session(Joueur joueur, Partie partie) {
         this.identifiant = UUID.randomUUID().toString();   // aléatoire, 122 bits

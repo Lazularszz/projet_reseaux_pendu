@@ -48,7 +48,7 @@ public class ClientConsole {
         connecter();
         System.out.println("Commandes : register <pseudo> <mdp> | login <pseudo> <mdp> | new [1|2] [public] "
                 + "| join <code> | <lettre> | mot <mot> | save | abandonner | resume [session_id] | salles "
-                + "| reconnexion | perdre <lettre> | raw <json> | quit");
+                + "| chat <message> | reconnexion | perdre <lettre> | raw <json> | quit");
         Scanner sc = new Scanner(System.in);
         while (sc.hasNextLine()) {
             String ligne = sc.nextLine().trim();
@@ -130,6 +130,12 @@ public class ClientConsole {
                         payload("word", mots[1])));
             }
             case "salles" -> envoyer(new Message(TypeMessage.LIST_ROOMS, prochainId(), null, null));
+            case "chat" -> {
+                String texte = ligne.substring(4).trim();
+                if (texte.isEmpty()) throw new IllegalArgumentException("usage : chat <message>");
+                envoyer(new Message(TypeMessage.CHAT, prochainId(), exigerSession(),
+                        payload("text", texte)));
+            }
             default -> {
                 if (ligne.length() != 1) {
                     throw new IllegalArgumentException("une seule lettre ou une commande connue");
@@ -252,6 +258,11 @@ public class ClientConsole {
                     }
                 }
             }
+            case TypeMessage.CHAT_OK -> System.out.println(
+                    "[Message envoyé à " + p.path("delivered").asInt() + " joueur(s)]");
+            case TypeMessage.CHAT_MESSAGE -> System.out.println(
+                    (p.path("history").asBoolean() ? "[historique] " : "")
+                            + "<" + p.path("from").asText() + "> " + p.path("text").asText());
             default -> System.out.println("Message inattendu : " + m);
         }
     }
