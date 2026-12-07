@@ -57,6 +57,11 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   `GestionnaireParties.sallesOuvertes` filtrent les salles publiques en attente dont l'hôte est
   connecté. `LIST_ROOMS` répond par `ROOMS`. Une salle est une partie à deux : pas de nouveaux
   messages pour créer, rejoindre ou quitter (`NEW_GAME`, `JOIN_GAME`, `QUIT`).
+- **Chat** : `CHAT` (commande console `chat`), réservé aux parties à deux. `PartieMulti.discuter`
+  diffuse via un second écouteur de `Session` (`setEcouteurChat`), qui ne fait que placer le
+  message dans la file d'envoi. Historique de 20 messages par partie, rejoué à `JOIN_GAME` et
+  `RESUME` (`history: true`). `CHAT_OK` renvoie `delivered`. Limitation de débit par connexion
+  dans `ClientHandler` (`RATE_LIMITED`). Non dédoublonné par `request_id`.
 
 ## Restant à faire
 
@@ -68,9 +73,9 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - Interface graphique : afficher le temps restant (`time_left`) et réagir aux changements d'état
   qui arrivent sans action du joueur (dépassement de délai).
 - Interface graphique : rejeu des requêtes sans réponse après une reprise (le client console l'a déjà).
-- Choix de la partie à reprendre : le serveur renvoie toute la liste, mais la console et l'interface
-  reprennent la première.
-- Chat : diffusé via les écouteurs.
+- Interface graphique : choix de la partie à reprendre. Le serveur renvoie toute la liste
+  (`resumable`) et la console permet de choisir (`resume <session_id>`), mais l'interface
+  reprend toujours la première.
 - Chiffrer les échanges (TLS) : voir « Limites connues ».
 
 ## Limites connues
@@ -96,14 +101,14 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   JavaFX dépend du système d'exploitation, donc l'interface se lance avec `mvn javafx:run`.
 - Si les deux joueurs restent connectés sans jouer, le tour alterne indéfiniment à chaque délai.
   Le chronomètre repart de zéro à la reprise d'une partie : il ne conserve pas le temps restant.
+- Un message de chat envoyé au moment précis où un joueur arrive peut lui parvenir deux fois (en
+  direct et dans l'historique) ; `CHAT` n'est pas dédoublonné par `request_id`.
 
 ## Pistes d'amélioration
 
 - **TLS** pour protéger le mot de passe et les échanges.
 - **Sauvegarde sur disque** des parties et des sessions, pour survivre à un redémarrage
   (les comptes sont déjà persistants).
-- **Liste « mes parties »** dans l'interface : afficher les sessions de `resumable` (partie, adversaire,
-  état) et laisser choisir celle à reprendre.
 - **Dédoublonnage de `NEW_GAME` et `JOIN_GAME`** : mémoriser par compte le `request_id` et le
   `session_id` créé, pour qu'une retransmission après coupure renvoie la même session au lieu d'en 
   créer une autre. Les `request_id` doivent alors rester uniques d'une connexion à l'autre.

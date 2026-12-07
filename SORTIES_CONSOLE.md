@@ -4,7 +4,7 @@ Tests manuels faits avec le jar tout-en-un, serveur et clients sur la même mach
 (Windows, `localhost:5000`). Les clients sont coupés brutalement avec `Ctrl+C`.
 La saisie se mélange parfois avec les affichages asynchrones du serveur.
 
-Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5, 9 et 1O,
+Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5, et 9 à 11,
 durée par défaut de 30 s pour le test 6, et `"-Dpendu.tour=5"` pour le test 7. Pour le test 8,  
 le serveur est lancé avec `"-Dpendu.reprise=10" "-Dpendu.purge=2" "-Dpendu.tour=0"` : une session  
 déconnectée expire après 10 secondes, et la purge passe toutes les 2 secondes. L'affichage
@@ -635,4 +635,125 @@ salles
 Aucune salle ouverte.
 salles
 Aucune salle ouverte.
+```
+
+## Test 11 : discussion (`CHAT`)
+
+Chronomètre désactivé (`"-Dpendu.tour=0"`). La commande `chat <message>` envoie `CHAT` ; la
+réponse est `[Message envoyé à N joueur(s)]` (`CHAT_OK`, avec `delivered`), et l'adversaire reçoit
+`<pseudo> message` (`CHAT_MESSAGE`).
+
+### 11.1 Discussion, historique et reprise
+
+Alice crée une salle publique et écrit avant que quiconque soit là : personne ne reçoit le message
+(`0 joueur(s)`). Bob la trouve avec `salles`, la rejoint et reçoit l'historique (`[historique]`),
+puis les messages arrivent en direct dans les deux sens. Alice est ensuite coupée (`Ctrl+C`) ; Bob
+écrit pendant son absence (`0 joueur(s)`). À sa reprise, Alice reçoit les quatre messages, dans
+l'ordre, y compris celui de Bob écrit en son absence. Les blocs montrent la première console
+d'Alice, celle de Bob, puis la nouvelle console d'Alice.
+
+```text
+# Alice (première connexion)
+login Alice secret1
+Bienvenue Alice
+new 2 public
+Session : 376466e0-52fe-40b6-9255-21d71312879f
+Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : UK2XF9 | joueurs : ["Alice"]
+chat salut, j'attends
+[Message envoyé à 0 joueur(s)]
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+<Bob> coucou
+chat on joue
+[Message envoyé à 1 joueur(s)]
+```
+```text
+# Bob
+login Bob secret2
+Bienvenue Bob
+salles
+Salle UK2XF9 | hôte : Alice | joueurs : 1/2  (tapez 'join UK2XF9')
+join UK2XF9
+Session : ca354d02-8209-4fdc-a061-4860bd7b82d1
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
+[historique] <Alice> salut, j'attends
+chat coucou
+[Message envoyé à 1 joueur(s)]
+<Alice> on joue
+Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : UK2XF9 | joueurs : ["Alice","Bob"]
+chat tu es là ?
+[Message envoyé à 0 joueur(s)]
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : false
+```
+```text
+# Alice (nouvelle connexion, après la coupure)
+login Alice secret1
+Bienvenue Alice
+Parties reprenables : ["376466e0-52fe-40b6-9255-21d71312879f"]  (tapez 'resume <session_id>')
+resume
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+[historique] <Alice> salut, j'attends
+[historique] <Bob> coucou
+[historique] <Alice> on joue
+[historique] <Bob> tu es là ?
+```
+
+### 11.2 Limitation du débit
+
+Au plus 5 messages par fenêtre de 10 secondes et par connexion. Six messages collés d'un coup : les
+cinq premiers passent, le sixième est refusé (`RATE_LIMITED`).
+
+```text
+login Alice secret1
+Bienvenue Alice
+new 2 public
+Session : bd095b33-352b-424c-9576-93d082984bc1
+Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : 5KYTQ2 | joueurs : ["Alice"]
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+chat 1
+chat 2
+chat 3
+chat 4
+chat 5
+chat 6[Message envoyé à 1 joueur(s)]
+[Message envoyé à 1 joueur(s)]
+[Message envoyé à 1 joueur(s)]
+[Message envoyé à 1 joueur(s)]
+[Message envoyé à 1 joueur(s)]
+
+ERREUR RATE_LIMITED : Trop de messages : 5 au plus toutes les 10 secondes
+```
+
+### 11.3 Refus
+
+Un texte vide est refusé (`INVALID_MESSAGE`) : la première ligne est une faute de frappe (sans `raw`),
+refusée par la console, la deuxième est envoyée au serveur. Le chat n'existe pas en solo
+(`INVALID_STATE`), et il est refusé sur une partie terminée (`INVALID_STATE`). Le début de la
+console (reprise d'une ancienne partie) est omis.
+
+```text
+new 2 
+Session : 6ab8ce57-6f3a-45f7-a34a-b051f6c83cfa
+Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : LRCQRD | joueurs : ["Alice"]
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+{"type":"CHAT","request_id":999,"session_id":"6ab8ce57-6f3a-45f7-a34a-b051f6c83cfa","payload":{"text":"   "}}
+Commande invalide : une seule lettre ou une commande connue
+raw {"type":"CHAT","request_id":999,"session_id":"6ab8ce57-6f3a-45f7-a34a-b051f6c83cfa","payload":{"text":"   "}}
+ERREUR INVALID_MESSAGE : 'text' doit faire de 1 à 200 caractères
+abandonner
+Mot : ______ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : souris | joueurs : ["Alice","Bob"]
+new
+Session : 0210c9af-2c9c-43e0-9966-6b68d4509878
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7)
+chat bonjour
+ERREUR INVALID_STATE : Le chat n'existe que dans les parties à deux
+abandonner
+Mot : ______ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : dragon
+new 2
+Session : 804b8321-f1e5-461e-a07b-f9650bcdc4c6
+Mot : ___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : AJD56L | joueurs : ["Alice"]
+Mot : ___ | état : EN_COURS | erreurs : 0 (reste 7) | joueurs : ["Alice","Bob"] | votre tour : true
+abandonner
+Mot : ___ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : jeu | joueurs : ["Alice","Bob"]
+chat bonjour
+ERREUR INVALID_STATE : La partie est terminée
 ```
