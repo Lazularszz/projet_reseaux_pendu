@@ -34,13 +34,13 @@ Réception : lire exactement 4 octets (`readFully`), puis exactement N octets. U
 | Champ | Présence | Rôle |
 |---|---|---|
 | `type` | obligatoire | Type du message (voir section 4). |
-| `request_id` | obligatoire dans toutes les requêtes (`REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `LETTER`, `WORD`, `SAVE`, `QUIT`, `RESUME`, `LIST_ROOMS`) | Entier choisi par le client. Recopié dans la réponse. |
-| `session_id` | obligatoire pour `LETTER`, `WORD`, `SAVE` et `RESUME` | Identifie la session visée. Public, non secret. |
+| `request_id` | obligatoire dans toutes les requêtes (`REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `LETTER`, `WORD`, `SAVE`, `QUIT`, `CHAT`, `RESUME`, `LIST_ROOMS`) | Entier choisi par le client. Recopié dans la réponse. |
+| `session_id` | obligatoire pour `LETTER`, `WORD`, `SAVE`, `QUIT`, `CHAT` et `RESUME` | Identifie la session visée. Public, non secret. |
 | `payload` | selon le type | Objet contenant les champs propres au message. |
 
 Un champ inconnu est ignoré. Un champ obligatoire absent ou d'un mauvais type donne `INVALID_MESSAGE`.
 
-Numérotation de `request_id` : pour les requêtes portant sur une session (`LETTER`, `WORD`, `SAVE`), il est strictement croissant. Pour `REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME` et `RESUME`, il est unique dans la connexion. Un client qui se reconnecte ne doit pas réutiliser, pour une requête différente, un `request_id` que le serveur a déjà mémorisé pour la même session : le client console part de l'heure courante en millisecondes, ce qui évite toute collision (voir section 8).
+Numérotation de `request_id` : pour les requêtes portant sur une session (`LETTER`, `WORD`, `SAVE`, `QUIT`, `CHAT`), il est strictement croissant. Pour `REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `RESUME` et `LIST_ROOMS`, il est unique dans la connexion. Un client qui se reconnecte ne doit pas réutiliser, pour une requête différente, un `request_id` que le serveur a déjà mémorisé pour la même session : le client console part de l'heure courante en millisecondes, ce qui évite toute collision (voir section 8).
 
 ## 4. Messages
 
@@ -58,6 +58,7 @@ Numérotation de `request_id` : pour les requêtes portant sur une session (`LET
 | `QUIT` | aucun | `STATE` (état `PERDUE`) | `UNKNOWN_SESSION`, `PLAYER_NOT_ALLOWED` |
 | `RESUME` | aucun (la session est désignée par `session_id`) | `STATE` | `INVALID_STATE` (pas authentifié), `UNKNOWN_SESSION`, `PLAYER_NOT_ALLOWED` (session d'un autre compte), `INVALID_MESSAGE` |
 | `LIST_ROOMS` | aucun | `ROOMS` | `INVALID_STATE` (pas authentifié) |
+| `CHAT` | `text` (1 à 200 caractères, section 4.7) | `CHAT_OK` | `INVALID_MESSAGE`, `INVALID_STATE` (partie solo ou terminée), `UNKNOWN_SESSION`, `PLAYER_NOT_ALLOWED`, `RATE_LIMITED` |
 
 **`REGISTER` ou `LOGIN` est obligatoire** : c'est le premier message de toute connexion, y compris avant un `RESUME`. Tout autre message reçu avant donne `INVALID_STATE`. `REGISTER` crée le compte et authentifie la connexion comme le fait `LOGIN` ; ils remplacent l'ancien `HELLO`. Une connexion ne s'authentifie qu'une fois : un second `REGISTER` ou `LOGIN` donne `INVALID_STATE`. Le pseudonyme sert d'identité (et de nom affiché dans les parties à deux) ; il est insensible à la casse (`Alice` et `alice` désignent le même compte). Après un échec d'authentification, le serveur attend 300 ms multipliées par le nombre d'échecs de la connexion avant de répondre, pour ralentir les essais successifs.
 
@@ -73,6 +74,9 @@ Numérotation de `request_id` : pour les requêtes portant sur une session (`LET
 |---|---|---|
 | `WELCOME` | `pseudonym`, `resumable` | Réponse à `REGISTER` ou `LOGIN`. |
 | `STATE` | voir ci-dessous | Réponse à `NEW_GAME`, `JOIN_GAME`, `LETTER`, `WORD`, `SAVE`, `RESUME`. Envoyé aussi spontanément (sans `request_id`) dans les cas listés plus bas. |
+| `ROOMS` | `rooms` | Réponse à `LIST_ROOMS` (section 4.6). |
+| `CHAT_OK` | `delivered` | Réponse à `CHAT` (section 4.7). |
+| `CHAT_MESSAGE` | `from`, `text`, `history` (facultatif) | Message d'un adversaire, envoyé spontanément (section 4.7). |
 | `ERROR` | `code`, `message` | Toute requête refusée. |
 
 `WELCOME` recopie le `request_id` de la requête `REGISTER` ou `LOGIN` à laquelle il répond. Il porte le pseudonyme du compte et `resumable` : la liste (éventuellement vide) des `session_id` que ce compte peut reprendre (sessions déconnectées, non expirées, dans une partie non terminée). Le client n'a donc rien à mémoriser entre deux connexions.
@@ -95,7 +99,7 @@ Chaque `STATE` porte le `session_id` au niveau racine, ce qui permet au client d
 **`STATE` spontané** (sans `request_id`) : le serveur en envoie un quand l'état d'une partie change sans que le destinataire ait rien demandé :
 - l'adversaire joue, arrive, se déconnecte ou reprend sa partie ;
 - un délai de tour est dépassé (section 5.1) ;
-- un joueur perd par forfait (section 4.5).
+- un joueur perd par forfait ou abandonne avec `QUIT` (section 4.5).
 
 **Payload de `ERROR`** : `code` (voir section 6) et `message` (description lisible). `request_id` est recopié quand l'erreur répond à une requête qui en portait un.
 
@@ -120,6 +124,25 @@ Chaque `STATE` porte le `session_id` au niveau racine, ce qui permet au client d
 {"type":"WORD","request_id":5,"session_id":"3f2b9c1e","payload":{"word":"chat"}}
 {"type":"STATE","request_id":5,"session_id":"3f2b9c1e","payload":
   {"state":"GAGNEE","word":"chat","remaining":7,"errors":0,"result":"GAGNANT","letters":"acht","revealed":"chat"}}
+```
+
+Salle publique et lobby (Alice crée la salle, Bob la trouve et la rejoint) :
+
+```json
+{"type":"NEW_GAME","request_id":2,"payload":{"players":2,"public":true}}
+{"type":"LIST_ROOMS","request_id":7}
+{"type":"ROOMS","request_id":7,"payload":{"rooms":[{"code":"GVHD35","host":"Alice","players":1,"capacity":2}]}}
+{"type":"JOIN_GAME","request_id":8,"payload":{"code":"GVHD35"}}
+```
+
+Discussion (Alice écrit, Bob la reçoit ; Bob, arrivé plus tard, reçoit l'historique) :
+
+```json
+{"type":"CHAT","request_id":9,"session_id":"3f2b9c1e","payload":{"text":"salut, j'attends"}}
+{"type":"CHAT_OK","request_id":9,"session_id":"3f2b9c1e","payload":{"delivered":0}}
+ 
+{"type":"CHAT_MESSAGE","session_id":"a81d4e07","payload":{"from":"Alice","text":"salut, j'attends","history":true}}
+{"type":"CHAT_MESSAGE","session_id":"a81d4e07","payload":{"from":"Alice","text":"on commence ?"}}
 ```
 
 Reprise après une coupure (nouvelle connexion) :
@@ -162,6 +185,7 @@ Erreurs : `UNKNOWN_GAME` (code inconnu), `PLAYER_NOT_ALLOWED` (partie complète,
 - Celui qui **complète le mot** gagne. Il peut aussi proposer **le mot entier** (`WORD`) pendant son tour : exact, il gagne immédiatement ; faux, c'est une erreur de plus et le tour passe.
 - Si le pendu est complet, celui qui a commis la **dernière erreur** (lettre ou mot) perd, et l'autre gagne.
 - Si un joueur est déconnecté plus longtemps que le délai de reprise, il perd par **forfait**. L'adversaire, s'il est connecté, reçoit aussitôt un `STATE` spontané : `PERDUE`, avec `winner` et `you_won` (il en est le vainqueur).
+- Un joueur peut aussi **abandonner** avec `QUIT` : il perd aussitôt, comme par forfait, et l'adversaire en est notifié de la même façon. Si aucun coup n'a encore été joué, c'est une annulation, sans vainqueur.
 - Une lettre déjà proposée ne fait pas perdre son tour, et ne relance pas le chronomètre.
 - Un joueur qui dépasse le délai de son tour **perd son tour**, sans erreur (section 5.1).
 
@@ -202,6 +226,18 @@ Une salle est listée si elle est publique, `EN_ATTENTE`, pas pleine, et si son 
 
 On rejoint une salle avec `JOIN_GAME` et son code. Si elle s'est remplie entre la liste et la demande, la réponse est `PLAYER_NOT_ALLOWED`. La liste n'est pas poussée par le serveur : le client la redemande avec `LIST_ROOMS`. Quitter une salle se fait avec `QUIT` (section 4.1) : tant qu'aucun coup n'a été joué, c'est une annulation sans vainqueur.
 
+### 4.7 Discussion (chat)
+
+Les joueurs d'une partie à deux peuvent s'écrire, dans la salle d'attente comme pendant la partie, et même hors de leur tour. Il n'y a ni chat global ni message privé, et pas de chat en solo (`INVALID_STATE`).
+
+`CHAT` porte `session_id`, `request_id` et `payload.text` : un texte de 1 à 200 caractères après suppression des espaces aux extrémités (`INVALID_MESSAGE` sinon). La réponse est `CHAT_OK`, avec `delivered` : le nombre de destinataires connectés au moment de l'envoi (0 si l'adversaire est absent ou si la salle est vide). `CHAT_OK` confirme que le serveur a accepté le message, pas qu'il a été lu.
+
+Les autres joueurs connectés de la partie reçoivent `CHAT_MESSAGE`, sans `request_id` et avec leur propre `session_id` : `from` (pseudonyme de l'expéditeur), `text`, et `history` (booléen, présent et vrai pour un message rejoué).
+
+**Historique.** Le serveur garde en mémoire les 20 derniers messages de chaque partie à deux. Quand un joueur rejoint (`JOIN_GAME`) ou reprend (`RESUME`) une partie, il reçoit ces messages dans l'ordre juste après le `STATE`, avec `history` à `true` : les siens comme ceux de l'adversaire. L'historique disparaît avec la partie (suppression ou redémarrage du serveur). Un message envoyé pendant qu'un joueur est absent n'est donc pas perdu pour lui, dans la limite de 20 messages.
+
+**Limites.** Au plus 5 messages par fenêtre de 10 secondes et par connexion : au-delà, `RATE_LIMITED`. `CHAT` est refusé sur une partie terminée (`INVALID_STATE`). Il n'est pas dédoublonné par `request_id` (section 8). Un message envoyé au moment précis où un joueur arrive peut lui parvenir deux fois (en direct et dans l'historique).
+
 ## 5. Machine à états d'une partie
 
 États : `EN_ATTENTE`, `EN_COURS`, `GAGNEE`, `PERDUE`, `SAUVEGARDEE`.
@@ -226,6 +262,7 @@ Règle générale : l'état dépend de la présence des joueurs. Avec `p` joueur
 | `EN_COURS` (à deux) | délai de tour dépassé | `EN_COURS`, le tour passe à l'adversaire |
 | `EN_COURS` | un joueur part, d'autres restent | `EN_ATTENTE` |
 | `EN_COURS`, `EN_ATTENTE` ou `SAUVEGARDEE` | un joueur expire (partie à deux, adversaire non expiré) | `PERDUE` (forfait, l'autre gagne) |
+| `EN_COURS` ou `EN_ATTENTE` | `QUIT` | `PERDUE` (abandon ; à deux, l'adversaire gagne, sauf si aucun coup n'a été joué : annulation sans vainqueur) |
 | `EN_COURS` ou `EN_ATTENTE` | le dernier joueur connecté part (`SAVE` ou coupure), au moins un coup joué | `SAUVEGARDEE` |
 | `SAUVEGARDEE` | `RESUME` valide, partie complète | `EN_COURS` |
 | `SAUVEGARDEE` | `RESUME` valide, joueurs manquants | `EN_ATTENTE` |
@@ -241,6 +278,8 @@ Une partie multijoueur où aucun coup n'a été joué (personne n'a encore rejoi
 | `EN_COURS` | oui (à son tour dans une partie à deux, sinon `PLAYER_NOT_ALLOWED`) | oui | sans effet (déjà connectée) | oui |
 | `GAGNEE` / `PERDUE` | `INVALID_STATE` | sans effet | oui (renvoie l'état final) | oui |
 | `SAUVEGARDEE` | `PLAYER_NOT_ALLOWED` (session déconnectée) | sans effet | oui | oui |
+
+`QUIT` est accepté en `EN_ATTENTE` et `EN_COURS`. En `GAGNEE` ou `PERDUE`, il est sans effet. Sur une session `SAUVEGARDEE` (détachée de la connexion), il donne `PLAYER_NOT_ALLOWED` : il faut d'abord la reprendre avec `RESUME`.
 
 `RESUME` n'est accepté que du compte propriétaire de la session (`PLAYER_NOT_ALLOWED` sinon). `NEW_GAME` concerne une nouvelle partie : son autorisation ne dépend pas de l'état des autres parties du joueur.
 
@@ -271,6 +310,7 @@ Format : `{"type":"ERROR","payload":{"code":"...","message":"..."}}`.
 | `USER_EXISTS` | `REGISTER` d'un pseudonyme déjà pris (casse ignorée) | `register Alice` deux fois |
 | `TIMEOUT` | Le tour du joueur était déjà écoulé : le coup n'est pas appliqué, et la réponse est précédée d'un `STATE` à jour | `LETTER` envoyé trop tard |
 | `INTERNAL_ERROR` | Erreur inattendue du serveur ; la connexion reste ouverte | |
+| `RATE_LIMITED` | Trop de messages `CHAT` sur la connexion (plus de 5 en 10 secondes) | 6 messages en rafale |
 
 **Erreur de transport et erreur applicative.** Une erreur applicative est renvoyée dans un message `ERROR` et la connexion reste ouverte. Une erreur de transport (connexion coupée, timeout réseau) ferme la socket : le serveur déconnecte les sessions encore rattachées à cette connexion (état `SAUVEGARDEE` pour celles dont plus personne n'est présent) et attend un `RESUME`. Seul `INVALID_MESSAGE` pour une longueur illégale ferme aussi la connexion, car le découpage du flux n'est plus fiable.
 
@@ -318,12 +358,12 @@ Règle : un `RESUME` du compte propriétaire est toujours accepté. Si la sessio
 
 Cas : le client envoie `LETTER e`, le serveur la traite, la réponse est perdue. Le client ne sait pas si la lettre a été appliquée.
 
-Règle : chaque requête modifiante sur une session (`LETTER`, `WORD`, `SAVE`) porte un `request_id`. Le serveur mémorise, par session, la réponse associée à chaque `request_id` traité (au moins les 20 dernières).
+Règle : chaque requête modifiante sur une session (`LETTER`, `WORD`, `SAVE` et `QUIT`) porte un `request_id`. Le serveur mémorise, par session, la réponse associée à chaque `request_id` traité (au moins les 20 dernières).
 
 - Requête avec un `request_id` déjà traité : le serveur **n'applique pas l'opération une deuxième fois** et renvoie la réponse mémorisée, à l'identique.
 - Requête avec un nouveau `request_id` : traitement normal.
 
-Procédure côté client après une coupure : se reconnecter, envoyer `LOGIN` puis `RESUME`, puis **renvoyer la dernière requête sans réponse avec le même `request_id`**. Si elle avait été traitée, le client reçoit la réponse mémorisée. Sinon, elle est traitée maintenant. Le client console l'implémente : il garde les requêtes `LETTER`, `WORD` et `SAVE` jusqu'à leur réponse, et les rejoue après la reprise (commande `reconnexion`, avec `perdre <lettre>` pour simuler une réponse perdue).
+Procédure côté client après une coupure : se reconnecter, envoyer `LOGIN` puis `RESUME`, puis **renvoyer la dernière requête sans réponse avec le même `request_id`**. Si elle avait été traitée, le client reçoit la réponse mémorisée. Sinon, elle est traitée maintenant. Le client console l'implémente : il garde les requêtes `LETTER`, `WORD`, `SAVE` et `QUIT` jusqu'à leur réponse, et les rejoue après la reprise (commande `reconnexion`, avec `perdre <lettre>` pour simuler une réponse perdue).
 
 Les autres requêtes se renvoient sans danger : `LOGIN` et `RESUME` n'ont pas d'effet de bord ; renvoyer un `REGISTER` déjà traité donne `USER_EXISTS`, et le client doit alors faire un `LOGIN`.
 
@@ -341,7 +381,6 @@ Deux tâches périodiques tournent côté serveur : la vérification des délais
 
 ## 10. Évolutions prévues (sans changer le format)
 
-- Discussion : `CHAT`, adressé aux autres joueurs d'une partie, avant comme pendant le jeu.
 - Chiffrement du transport (TLS) : les messages, le framing et les erreurs restent identiques.
 
 ## 11. Sécurité et limites
