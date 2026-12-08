@@ -62,6 +62,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   message dans la file d'envoi. Historique de 20 messages par partie, rejoué à `JOIN_GAME` et
   `RESUME` (`history: true`). `CHAT_OK` renvoie `delivered`. Limitation de débit par connexion
   dans `ClientHandler` (`RATE_LIMITED`). Non dédoublonné par `request_id`.
+- **Persistance des parties** : `DepotParties` écrit toutes les parties et leurs sessions dans `parties.json` (écriture atomique par un thread dédié, déclenchée par `Partie.changer`). `GestionnaireParties` recharge le fichier au démarrage, toutes les sessions revenant déconnectées, et ce que la purge retire de la mémoire est retiré du fichier. La mémoire des réponses par `request_id` est conservée, donc l'idempotence survit au redémarrage. La mémoire des réponses a son propre verrou dans `Session` pour éviter un blocage avec le thread de sauvegarde.
 
 ## Restant à faire
 
@@ -75,7 +76,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - Interface graphique : rejeu des requêtes sans réponse après une reprise (le client console l'a déjà).
 - Interface graphique : choix de la partie à reprendre. Le serveur renvoie toute la liste
   (`resumable`) et la console permet de choisir (`resume <session_id>`), mais l'interface
-  reprend toujours la première.
+  semble reprendre toujours la première.
 - Chiffrer les échanges (TLS) : voir « Limites connues ».
 
 ## Limites connues
@@ -83,8 +84,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - **Le mot de passe circule en clair** sur le réseau : sans TLS, il peut être lu par quelqu'un
   qui écoute le réseau (partage de connexion, Wi-Fi partagé). Seul son stockage est protégé.
 - Le délai après un échec de connexion est propre à la connexion : se reconnecter remet le compteur à zéro.
-- Les comptes sont conservés dans `comptes.json`, mais les parties sont en mémoire : après un
-  redémarrage du serveur, les comptes existent encore et les parties sont perdues.
+- Les parties sont recopiées dans `parties.json` à chaque changement et rechargées au démarrage. Un arrêt brutal peut perdre les dernières dizaines de millisecondes. Le fichier contient les mots en clair, et il est créé dans le dossier de lancement du serveur (comme `comptes.json`).
 - `comptes.json` est créé dans le dossier de lancement du serveur : lancé ailleurs, le serveur ne voit
   pas les mêmes comptes.
 - Un joueur ne peut pas occuper les deux places d'une partie à deux (même compte) : il faut deux comptes.
@@ -107,8 +107,6 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 ## Pistes d'amélioration
 
 - **TLS** pour protéger le mot de passe et les échanges.
-- **Sauvegarde sur disque** des parties et des sessions, pour survivre à un redémarrage
-  (les comptes sont déjà persistants).
 - **Dédoublonnage de `NEW_GAME` et `JOIN_GAME`** : mémoriser par compte le `request_id` et le
   `session_id` créé, pour qu'une retransmission après coupure renvoie la même session au lieu d'en 
   créer une autre. Les `request_id` doivent alors rester uniques d'une connexion à l'autre.

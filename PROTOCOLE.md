@@ -234,7 +234,7 @@ Les joueurs d'une partie à deux peuvent s'écrire, dans la salle d'attente comm
 
 Les autres joueurs connectés de la partie reçoivent `CHAT_MESSAGE`, sans `request_id` et avec leur propre `session_id` : `from` (pseudonyme de l'expéditeur), `text`, et `history` (booléen, présent et vrai pour un message rejoué).
 
-**Historique.** Le serveur garde en mémoire les 20 derniers messages de chaque partie à deux. Quand un joueur rejoint (`JOIN_GAME`) ou reprend (`RESUME`) une partie, il reçoit ces messages dans l'ordre juste après le `STATE`, avec `history` à `true` : les siens comme ceux de l'adversaire. L'historique disparaît avec la partie (suppression ou redémarrage du serveur). Un message envoyé pendant qu'un joueur est absent n'est donc pas perdu pour lui, dans la limite de 20 messages.
+**Historique.** Le serveur garde en mémoire les 20 derniers messages de chaque partie à deux. Quand un joueur rejoint (`JOIN_GAME`) ou reprend (`RESUME`) une partie, il reçoit ces messages dans l'ordre juste après le `STATE`, avec `history` à `true` : les siens comme ceux de l'adversaire. L'historique est conservé avec la partie, y compris après un redémarrage du serveur (section 7.3), et disparaît avec elle quand la purge la supprime. Un message envoyé pendant qu'un joueur est absent n'est donc pas perdu pour lui, dans la limite de 20 messages.
 
 **Limites.** Au plus 5 messages par fenêtre de 10 secondes et par connexion : au-delà, `RATE_LIMITED`. `CHAT` est refusé sur une partie terminée (`INVALID_STATE`). Il n'est pas dédoublonné par `request_id` (section 8). Un message envoyé au moment précis où un joueur arrive peut lui parvenir deux fois (en direct et dans l'historique).
 
@@ -342,7 +342,11 @@ Les sessions déconnectées sont conservées pendant un délai configurable côt
 - Les parties **terminées** (`GAGNEE`, `PERDUE`) sont conservées beaucoup moins longtemps (10 minutes par défaut), le temps de permettre une retransmission ou une reprise qui affiche le résultat.
 - Au-delà du délai, `RESUME` donne `UNKNOWN_SESSION`.
 
-**Limite de la version actuelle** : les comptes sont conservés sur disque, mais les parties vivent en mémoire. Si le serveur est redémarré, toutes les sessions sont perdues, quel que soit le délai. Une persistance sur disque des parties est une extension possible, sans changement du protocole.
+**Persistance.** Les parties vivent en mémoire, mais chaque changement est recopié dans un fichier unique `parties.json` (dossier de lancement du serveur ; propriété `pendu.parties` pour un autre chemin). Un thread dédié l'écrit de façon atomique, en regroupant les changements rapprochés (environ 50 ms). Il contient toutes les parties en mémoire (mot, lettres, erreurs, état, tour, vainqueur, code, visibilité, historique du chat), leurs sessions (compte propriétaire, date de déconnexion, expirée ou non) et les 20 dernières réponses mémorisées par session : le dédoublonnage par `request_id` survit donc à un redémarrage. Ce que la purge retire de la mémoire est retiré du fichier à l'écriture suivante.
+
+Au démarrage, le serveur recharge le fichier. Toutes les sessions reviennent déconnectées : une partie non terminée devient `SAUVEGARDEE` si un coup a été joué, sinon `EN_ATTENTE`. Les chronomètres repartent de zéro, le délai de reprise repart de l'instant du démarrage pour les sessions qui étaient connectées, et une salle publique ne réapparaît dans `ROOMS` que quand son créateur se reconnecte. Un fichier illisible est conservé sous `parties.json.corrompu`, et le serveur démarre sans parties.
+
+**Limites.** Un arrêt brutal peut perdre les dernières dizaines de millisecondes d'activité. Le fichier contient les mots en clair : il reste côté serveur. Un seul serveur doit utiliser un fichier donné.
 
 ### 7.4 Reprise
 

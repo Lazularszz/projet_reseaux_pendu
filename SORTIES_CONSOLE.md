@@ -4,7 +4,7 @@ Tests manuels faits avec le jar tout-en-un, serveur et clients sur la même mach
 (Windows, `localhost:5000`). Les clients sont coupés brutalement avec `Ctrl+C`.
 La saisie se mélange parfois avec les affichages asynchrones du serveur.
 
-Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5, et 9 à 11,
+Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5, et 9 à 12,
 durée par défaut de 30 s pour le test 6, et `"-Dpendu.tour=5"` pour le test 7. Pour le test 8,  
 le serveur est lancé avec `"-Dpendu.reprise=10" "-Dpendu.purge=2" "-Dpendu.tour=0"` : une session  
 déconnectée expire après 10 secondes, et la purge passe toutes les 2 secondes. L'affichage
@@ -756,4 +756,90 @@ abandonner
 Mot : ___ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : jeu | joueurs : ["Alice","Bob"]
 chat bonjour
 ERREUR INVALID_STATE : La partie est terminée
+```
+
+## Test 12 : persistance des parties (`parties.json`)
+
+Les parties sont recopiées dans `parties.json` à chaque changement. Un arrêt brutal du serveur
+ne les perd pas. Ce qui sort de la mémoire (purge) sort aussi du fichier.
+
+### 12.1 Rechargement au démarrage
+
+Le serveur est arrêté puis relancé : il recharge le fichier.
+
+```
+PS> java "-Dpendu.tour=0" -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar serveur.Serveur
+[persistance] 1 partie(s) rechargée(s)
+Serveur du pendu en écoute sur le port 5000
+[+] /127.0.0.1:58540
+[-] /127.0.0.1:58540
+
+(arrêt brutal : Stop-Process -Id 19652 -Force, puis relance)
+
+PS> java "-Dpendu.tour=0" -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar serveur.Serveur
+[persistance] 2 partie(s) rechargée(s)
+Serveur du pendu en écoute sur le port 5000
+[+] /127.0.0.1:60411
+[-] /127.0.0.1:60411
+[+] /127.0.0.1:63843
+[+] /127.0.0.1:63845
+```
+
+La console retrouve la partie et l'historique du chat après `login` puis `resume` :
+
+```
+login Charlie secret3
+Bienvenue Charlie
+Parties reprenables : ["c91c2aa0-a4ac-431e-9595-2e06229090ff"]  (tapez 'resume <session_id>')
+resume
+Mot : ___ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : 7ZX7EW | joueurs : ["Charlie"]
+[historique] <Charlie> Helloooo
+```
+
+### 12.2 Arrêt brutal (`Stop-Process`, pas de `Ctrl+C`)
+
+Charlie abandonne sa première partie, en crée une publique à deux et y écrit un message :
+
+```
+abandonner
+Mot : ___ | état : PERDUE | erreurs : 0 (reste 7) | mot complet : mot | joueurs : ["Charlie"]
+new 2 public
+Session : 7b3d7a61-7c08-48f6-a248-d58afa332420
+Mot : ______ | état : EN_ATTENTE | erreurs : 0 (reste 7) | code : YYRKFV | joueurs : ["Charlie"]
+chat Hellooooo
+[Message envoyé à 0 joueur(s)]
+quit
+```
+
+Le serveur (pid 19652) est tué brutalement, puis on cherche les données dans le fichier :
+
+```
+PS> Stop-Process -Id 19652 -Force
+PS> Select-String -Path parties.json -Pattern "Charlie","Hellooooo"
+parties.json:18:      "auteur" : "Charlie",
+parties.json:23:      "pseudo" : "Charlie",
+parties.json:46:      "auteur" : "Charlie",
+parties.json:47:      "texte" : "Hellooooo"
+parties.json:51:      "pseudo" : "Charlie",
+```
+
+La partie abandonnée n'est plus dans `resumable` : seule la nouvelle partie reste reprenable.
+
+### 12.3 Salle publique après redémarrage
+
+Après la relance du serveur, Alice (autre console) ne voit pas la salle tant que son créateur n'est pas
+reconnecté. Une fois Charlie revenu (`login` puis `resume`), la salle apparaît :
+
+```
+login Alice secret1
+Bienvenue Alice
+salles
+Aucune salle ouverte.
+```
+
+Charlie s'est reconnecté (`login`, `resume`) entre les deux salles.
+
+```
+salles
+Salle YYRKFV | hôte : Charlie | joueurs : 1/2  (tapez 'join YYRKFV')
 ```
