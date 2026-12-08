@@ -1,10 +1,16 @@
 package client;
 
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
@@ -12,6 +18,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.util.Duration;
 
 import java.io.IOException;
 import java.net.URL;
@@ -19,8 +26,6 @@ import java.util.*;
 
 public class JeuController implements EcouteurClient {
 
-    // ===== Paramètres modifiables =====
-    private static final int NB_JOUEURS_PAR_DEFAUT = 1;
     private static final int NB_IMAGES_PENDU = 8;     // pendu0.png ... pendu7.png
 
     // ===== Éléments du FXML (noms = fx:id) =====
@@ -35,6 +40,15 @@ public class JeuController implements EcouteurClient {
     private final Set<Character> lettresJouees = new HashSet<>();
     private Button derniereLettre;
     private boolean enJeu;
+    private boolean partieTerminee;
+
+    // Chronomètre affiché (décompte local, resynchronisé à chaque STATE)
+    private Timeline chrono;
+    private long echeanceMs;
+    private String texteErreurs = "";
+
+    // Gestionnaire clavier, retiré quand on quitte l'écran
+    private EventHandler<KeyEvent> clavier;
 
     // Appelée automatiquement par le FXMLLoader
     @FXML
@@ -47,47 +61,40 @@ public class JeuController implements EcouteurClient {
         }
         activer(false);
 
-        // Barre du haut : actions de partie
-        Button nouvelle = new Button("Nouvelle partie");
-        nouvelle.setOnAction(e -> nouvellePartie());
+        // Barre du haut
         Button sauver = new Button("Sauvegarder");
         sauver.setOnAction(e -> reseau.sauvegarder());
-        Button reprendre = new Button("Reprendre");
-        reprendre.setOnAction(e -> reprendrePartie());
+        Button abandon = new Button("Abandonner");
+        abandon.setOnAction(e -> reseau.abandonner());
+        Button menu = new Button("Menu");
+        menu.setOnAction(e -> retourMenu());
         HBox haut = (HBox) rootPane.getTop();
         haut.setSpacing(8);
         haut.setPadding(new Insets(8));
-        haut.getChildren().addAll(nouvelle, sauver, reprendre);
+        haut.getChildren().addAll(sauver, abandon, menu);
 
         // Clavier : taper une lettre équivaut à cliquer sur le bouton
+        clavier = e -> {
+            String c = e.getCharacter();
+            if (c.length() == 1 && Character.isLetter(c.charAt(0))) jouer(c.charAt(0));
+        };
         rootPane.sceneProperty().addListener((obs, ancienne, scene) -> {
-            if (scene != null) {
-                scene.addEventHandler(KeyEvent.KEY_TYPED, e -> {
-                    String c = e.getCharacter();
-                    if (c.length() == 1 && Character.isLetter(c.charAt(0))) jouer(c.charAt(0));
-                });
-            }
+            if (scene != null) scene.addEventHandler(KeyEvent.KEY_TYPED, clavier);
         });
+
+        chrono = new Timeline(new KeyFrame(Duration.seconds(1), e -> majChrono()));
+        chrono.setCycleCount(Timeline.INDEFINITE);
 
         labelMot.setText("");
         affichageErreurs.setText("");
-        commentaire.setText("Connexion au serveur…");
+        commentaire.setText("");
     }
 
-    // Appelée par l'application une fois la fenêtre ouverte
-    public void demarrer(ClientReseau reseau, boolean reprendre) {
+    // Appelée par AccueilController : le serveur a déjà répondu, on affiche son état
+    public void demarrer(ClientReseau reseau, EtatJeu initial) {
         this.reseau = reseau;
         reseau.setEcouteur(this);
-        if (reprendre) {
-            commentaire.setText("Reprise de la partie…");
-            reseau.reprendre();
-        } else {
-            commentaire.setText("Lancez une nouvelle partie.");
-        }
-    }
-
-    public void fermer() {
-        reseau.close();
+        afficher(initial);
     }
 
     // ===== Actions de l'utilisateur =====
@@ -108,16 +115,28 @@ public class JeuController implements EcouteurClient {
         reseau.proposerLettre(lettre);
     }
 
-    private void nouvellePartie() {
-        lettresJouees.clear();
-        reseau.nouvellePartie(NB_JOUEURS_PAR_DEFAUT);
-    }
+    // Retour au menu : une partie en cours est sauvegardée, elle reste reprenable
+    private void retourMenu() {
+        try {
+            URL url = getClass().getResource("/fxml/accueil_pendu.fxml");
+            if (url == null) {
+                commentaire.setText("Fichier du menu introuvable.");
+                return;
+            }
+            enJeu = false;
+            chrono.stop();
+            Scene scene = rootPane.getScene();
+            if (scene != null && clavier != null) scene.removeEventHandler(KeyEvent.KEY_TYPED, clavier);
+            if (!partieTerminee) reseau.sauvegarder();
 
-    private void reprendrePartie() {
-        if (reseau.peutReprendre()) {
-            reseau.reprendre();
-        } else {
-            commentaire.setText("Aucune partie à reprendre.");
+            FXMLLoader loader = new FXMLLoader(url);
+            Parent racine = loader.load();
+            AccueilController accueil = loader.getController();
+            scene.setRoot(racine);
+            accueil.afficherMenu(reseau);
+        } catch (IOException e) {
+            e.printStackTrace();
+            commentaire.setText("Impossible d'ouvrir le menu : " + e.getMessage());
         }
     }
 
@@ -137,7 +156,8 @@ public class JeuController implements EcouteurClient {
             commentaire.setText("Erreur " + code + " : " + message);
             if (derniereLettre != null && enJeu) {    // le coup a été refusé : on réactive la lettre
                 derniereLettre.setDisable(false);
-                lettresJouees.remove(derniereLettre.getText().charAt(0));
+                lettresJouees.remove(Character.toUpperCase(derniereLettre.getText().charAt(0)));
+                derniereLettre = null;
             }
         });
     }
@@ -146,8 +166,9 @@ public class JeuController implements EcouteurClient {
     public void surDeconnexion(String raison) {
         Platform.runLater(() -> {
             enJeu = false;
+            chrono.stop();
             activer(false);
-            commentaire.setText(raison + ". Relancez l'application, puis « Reprendre ».");
+            commentaire.setText(raison + ". Relancez l'application et reconnectez-vous pour reprendre.");
         });
     }
 
@@ -155,42 +176,68 @@ public class JeuController implements EcouteurClient {
 
     private void afficher(EtatJeu e) {
         int max = e.erreurs() + e.restantes();
-        affichageErreurs.setText("Erreurs : " + e.erreurs() + " / " + max);
+        texteErreurs = "Erreurs : " + e.erreurs() + " / " + max;
         afficherPendu(e.erreurs(), max);
         lettresJouees.clear();
         for (char c : e.lettres().toCharArray()) {
             lettresJouees.add(Character.toUpperCase(c));
         }
+        labelMot.setText(espacer(e.mot()));
+        derniereLettre = null;
+
+        boolean multi = !e.joueurs().isEmpty();
+        boolean monTour = e.votreTour() == null || e.votreTour();   // solo : toujours mon tour
+        enJeu = false;
+        partieTerminee = false;
 
         switch (e.etat()) {
             case "EN_COURS" -> {
-                enJeu = true;
-                labelMot.setText(espacer(e.mot()));
-                commentaire.setText(texteDuCoup(e.resultat()));
+                enJeu = monTour;
+                if (!monTour) {
+                    commentaire.setText("Tour de l'adversaire…");
+                } else if (multi && e.resultat() == null) {
+                    commentaire.setText("À vous de jouer !");
+                } else {
+                    commentaire.setText(texteDuCoup(e.resultat()));
+                }
             }
-            case "EN_ATTENTE" -> {
-                enJeu = false;
-                labelMot.setText(espacer(e.mot()));
-                commentaire.setText("En attente d'autres joueurs…");
-            }
-            case "SAUVEGARDEE" -> {
-                enJeu = false;
-                labelMot.setText(espacer(e.mot()));
-                commentaire.setText("Partie sauvegardée. Vous pourrez la reprendre plus tard.");
-            }
-            case "GAGNEE" -> {
-                enJeu = false;
-                labelMot.setText(espacer(e.mot()));
-                commentaire.setText("Gagné ! Bravo !");
-            }
-            case "PERDUE" -> {
-                enJeu = false;
-                labelMot.setText(espacer(e.motComplet() != null ? e.motComplet() : e.mot()));
-                commentaire.setText("Perdu… le mot était « " + e.motComplet() + " ».");
+            case "EN_ATTENTE" -> commentaire.setText(e.code() != null
+                    ? "Donnez ce code à votre adversaire : " + e.code()
+                    : "En attente d'autres joueurs…");
+            case "SAUVEGARDEE" -> commentaire.setText(
+                    "Partie sauvegardée. Vous pourrez la reprendre plus tard.");
+            case "GAGNEE", "PERDUE" -> {
+                partieTerminee = true;
+                String mot = e.motComplet() != null ? e.motComplet() : e.mot();
+                labelMot.setText(espacer(mot));
+                if (e.vainqueur() != null) {
+                    commentaire.setText(e.vousGagnez()
+                            ? "Vous avez gagné ! Le mot était « " + mot + " »."
+                            : e.vainqueur() + " a gagné. Le mot était « " + mot + " ».");
+                } else if (e.etat().equals("GAGNEE")) {
+                    commentaire.setText("Gagné ! Bravo !");
+                } else {
+                    commentaire.setText("Perdu… le mot était « " + mot + " ».");
+                }
             }
             default -> commentaire.setText("État inconnu : " + e.etat());
         }
         activer(enJeu);
+
+        // Chronomètre : seulement pendant une partie en cours
+        if (e.etat().equals("EN_COURS") && e.tempsRestant() >= 0) {
+            echeanceMs = System.currentTimeMillis() + e.tempsRestant() * 1000L;
+            chrono.playFromStart();
+            majChrono();
+        } else {
+            chrono.stop();
+            affichageErreurs.setText(texteErreurs);
+        }
+    }
+
+    private void majChrono() {
+        long s = Math.max(0, (echeanceMs - System.currentTimeMillis() + 999) / 1000);
+        affichageErreurs.setText(texteErreurs + "   |   Temps : " + s + " s");
     }
 
     private String texteDuCoup(String resultat) {

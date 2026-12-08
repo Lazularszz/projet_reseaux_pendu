@@ -4,35 +4,50 @@ import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
 
 import java.io.IOException;
+import java.net.URL;
 import java.util.List;
 
 public class AccueilController implements EcouteurClient {
 
-    private enum Action { JOUER, REPRENDRE }
+    // Les deux vues du StackPane
+    @FXML private VBox vueConnexion, vueMenu;
 
+    // Vue connexion
     @FXML private TextField champPseudo;
     @FXML private PasswordField champMotDePasse;
     @FXML private Label labelMessage;
-    @FXML private Button boutonJouer, boutonReprendre, boutonInscrire;
+    @FXML private Button boutonCommencer, boutonInscrire;
+
+    // Vue menu
+    @FXML private Label labelMessage1;
+    @FXML private Button boutonJouer, boutonReprendre, boutonJouerMulti, boutonRejoindre;
+    @FXML private TextField codeSalle;
 
     private ClientReseau reseau;
-    private Action action = Action.JOUER;
-    private boolean authentifie;
+    private boolean menuAffiche;
+    private boolean demandeEnCours;   // une requête de partie attend sa réponse
 
-    // Appelée par l'application une fois la scène affichée
+    @FXML
+    private void initialize() {
+        basculer(false);
+    }
+
+    // ===== Démarrage =====
+
+    // Appelée par AppPendu : ouvre la connexion au serveur
     public void demarrer(ClientReseau reseau, String hote, int port) {
         this.reseau = reseau;
         reseau.setEcouteur(this);
-        activerBoutons(false);
+        activerConnexion(false);
         message("Connexion au serveur…");
         Thread t = new Thread(() -> {
             try {
                 reseau.connecter(hote, port);
-                Platform.runLater(() -> { message(""); activerBoutons(true); });
+                Platform.runLater(() -> { message(""); activerConnexion(true); });
             } catch (IOException e) {
                 Platform.runLater(() -> message("Serveur injoignable : " + e.getMessage()));
             }
@@ -41,89 +56,153 @@ public class AccueilController implements EcouteurClient {
         t.start();
     }
 
-    // ===== Actions =====
-    @FXML private void jouer()     { demander(Action.JOUER, false); }
-    @FXML private void reprendre() { demander(Action.REPRENDRE, false); }
-    @FXML private void inscrire()  { demander(Action.JOUER, true); }
+    // Appelée par JeuController au retour au menu : on est déjà authentifié
+    public void afficherMenu(ClientReseau reseau) {
+        this.reseau = reseau;
+        reseau.setEcouteur(this);
+        basculer(true);
+        activerMenu(true);
+        message("");
+    }
 
-    private void demander(Action a, boolean creation) {
-        action = a;
-        if (authentifie) {            // déjà connecté sur cette connexion
-            continuer();
-            return;
-        }
+    // ===== Bascule entre les deux vues =====
+
+    private void basculer(boolean menu) {
+        menuAffiche = menu;
+        vueConnexion.setVisible(!menu);
+        vueConnexion.setManaged(!menu);
+        vueMenu.setVisible(menu);
+        vueMenu.setManaged(menu);
+    }
+
+    // ===== Vue connexion =====
+
+    @FXML private void commencer() { authentifier(false); }
+    @FXML private void inscrire()  { authentifier(true); }
+
+    private void authentifier(boolean creation) {
         String pseudo = champPseudo.getText().trim();
         String mdp = champMotDePasse.getText();
         if (pseudo.isEmpty() || mdp.isEmpty()) {
             message("Pseudo et mot de passe obligatoires.");
             return;
         }
-        activerBoutons(false);
+        activerConnexion(false);
         message("Vérification…");
         if (creation) reseau.inscrire(pseudo, mdp);
         else reseau.connexion(pseudo, mdp);
     }
 
-    private void continuer() {
-        if (action == Action.REPRENDRE && !reseau.peutReprendre()) {
-            message("Aucune partie à reprendre.");
-            activerBoutons(true);
+    // ===== Vue menu =====
+
+    @FXML private void nouvellePartieSolo() { demanderPartie(() -> reseau.nouvellePartie(1)); }
+    @FXML private void creerPartieMulti()   { demanderPartie(() -> reseau.nouvellePartie(2)); }
+    @FXML private void reprendre()          { demanderPartie(reseau::reprendre); }
+
+    @FXML
+    private void rejoindre() {
+        String code = codeSalle.getText().trim();
+        if (code.isEmpty()) {
+            message("Saisissez le code de la partie.");
             return;
         }
-        ouvrirJeu(action == Action.REPRENDRE);
+        demanderPartie(() -> reseau.rejoindre(code));
+    }
+
+    private void demanderPartie(Runnable requete) {
+        message("");
+        demandeEnCours = true;
+        activerMenu(false);
+        requete.run();
     }
 
     // ===== Réponses du serveur (thread réseau -> thread JavaFX) =====
+
     @Override
     public void surWelcome(String pseudonyme, List<String> reprenables) {
         Platform.runLater(() -> {
-            authentifie = true;
             champMotDePasse.clear();
-            continuer();
+            basculer(true);
+            activerMenu(true);
+            message("Bienvenue " + pseudonyme + " !");
+        });
+    }
+
+    @Override
+    public void surEtat(EtatJeu e) {
+        Platform.runLater(() -> {
+            if (demandeEnCours) {
+                demandeEnCours = false;
+                ouvrirJeu(e);
+            }
         });
     }
 
     @Override
     public void surErreur(String code, String msg) {
         Platform.runLater(() -> {
+            demandeEnCours = false;
             message(switch (code) {
                 case "AUTH_FAILED" -> "Pseudo ou mot de passe incorrect.";
                 case "USER_EXISTS" -> "Ce pseudo est déjà pris.";
-                default -> "Erreur " + code + " : " + msg;
+                case "UNKNOWN_SESSION", "TIMEOUT" -> "Cette partie n'est plus disponible.";
+                default -> msg != null ? msg : "Erreur " + code;
             });
-            activerBoutons(true);
+            if (menuAffiche) activerMenu(true);
+            else activerConnexion(true);
         });
     }
 
-    @Override public void surEtat(EtatJeu e) { }   // rien à afficher ici
-
     @Override
     public void surDeconnexion(String raison) {
-        Platform.runLater(() -> { message(raison); activerBoutons(false); });
+        Platform.runLater(() -> {
+            message(raison);
+            activerConnexion(false);
+            activerMenu(false);
+        });
     }
 
     // ===== Changement de scène =====
-    private void ouvrirJeu(boolean reprendre) {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/jeu_pendu.fxml"));
 
+    private void ouvrirJeu(EtatJeu etatInitial) {
+        try {
+            URL url = getClass().getResource("/fxml/jeu_pendu.fxml");
+            if (url == null) {
+                message("Fichier du jeu introuvable.");
+                activerMenu(true);
+                return;
+            }
+            FXMLLoader loader = new FXMLLoader(url);
             JeuController jeu = new JeuController();
-            loader.setController(jeu);
+            loader.setController(jeu);               // jeu_pendu.fxml n'a pas de fx:controller
             Parent racine = loader.load();
-            
-            Scene scene = boutonJouer.getScene();
-            scene.setRoot(racine);
-            jeu.demarrer(reseau, reprendre);   // devient l'écouteur, puis envoie RESUME si besoin
+            vueMenu.getScene().setRoot(racine);
+            jeu.demarrer(reseau, etatInitial);       // devient l'écouteur et affiche l'état reçu
         } catch (IOException e) {
+            e.printStackTrace();
             message("Impossible d'ouvrir le jeu : " + e.getMessage());
+            activerMenu(true);
         }
     }
 
-    private void message(String t) { labelMessage.setText(t); }
+    // ===== Utilitaires =====
 
-    private void activerBoutons(boolean actif) {
-        boutonJouer.setDisable(!actif);
-        boutonReprendre.setDisable(!actif);
+    // Le message s'affiche dans le label de la vue visible
+    private void message(String t) {
+        labelMessage.setText(menuAffiche ? "" : t);
+        labelMessage1.setText(menuAffiche ? t : "");
+    }
+
+    private void activerConnexion(boolean actif) {
+        boutonCommencer.setDisable(!actif);
         boutonInscrire.setDisable(!actif);
+    }
+
+    private void activerMenu(boolean actif) {
+        boutonJouer.setDisable(!actif);
+        boutonJouerMulti.setDisable(!actif);
+        boutonRejoindre.setDisable(!actif);
+        codeSalle.setDisable(!actif);
+        boutonReprendre.setDisable(!actif || !reseau.peutReprendre());   // seulement s'il y a une partie
     }
 }

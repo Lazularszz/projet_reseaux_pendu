@@ -19,7 +19,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 
-
 public class ClientReseau implements AutoCloseable {
     private volatile EcouteurClient ecouteur;
 
@@ -80,9 +79,18 @@ public class ClientReseau implements AutoCloseable {
     // ===== Actions demandées par l'interface =====
 
     public void nouvellePartie(int nbJoueurs) {
+        nouvellePartie(nbJoueurs, false);
+    }
+
+    public void nouvellePartie(int nbJoueurs, boolean publique) {
         ObjectNode p = JsonNodeFactory.instance.objectNode();
         p.put("players", nbJoueurs);
+        if (publique) p.put("public", true);
         envoyer(new Message(TypeMessage.NEW_GAME, prochainId(), null, p));
+    }
+
+    public void rejoindre(String code) {
+        envoyer(new Message(TypeMessage.JOIN_GAME, prochainId(), null, payload("code", code)));
     }
 
     public void proposerLettre(char lettre) {
@@ -94,6 +102,11 @@ public class ClientReseau implements AutoCloseable {
     public void sauvegarder() {
         if (sessionId == null) return;
         envoyer(new Message(TypeMessage.SAVE, prochainId(), sessionId, null));
+    }
+
+    public void abandonner() {
+        if (sessionId == null) return;
+        envoyer(new Message(TypeMessage.QUIT, prochainId(), sessionId, null));
     }
 
     public boolean peutReprendre() {
@@ -144,7 +157,12 @@ public class ClientReseau implements AutoCloseable {
             }
             case TypeMessage.STATE -> {
                 JsonNode p = m.getPayload();
-                if (m.getSessionId() != null) sessionId = m.getSessionId();
+                String id = m.getSessionId();
+                if (id != null) sessionId = id;
+
+                List<String> joueurs = new ArrayList<>();
+                p.path("players").forEach(n -> joueurs.add(n.asText()));
+
                 EtatJeu e = new EtatJeu(
                         p.path("state").asText(),
                         p.path("word").asText(),
@@ -152,9 +170,21 @@ public class ClientReseau implements AutoCloseable {
                         p.path("remaining").asInt(),
                         p.path("letters").asText(""),
                         p.hasNonNull("result") ? p.get("result").asText() : null,
-                        p.hasNonNull("revealed") ? p.get("revealed").asText() : null);
+                        p.hasNonNull("revealed") ? p.get("revealed").asText() : null,
+                        p.hasNonNull("code") ? p.get("code").asText() : null,
+                        List.copyOf(joueurs),
+                        p.hasNonNull("your_turn") ? p.get("your_turn").asBoolean() : null,
+                        p.hasNonNull("winner") ? p.get("winner").asText() : null,
+                        p.path("you_won").asBoolean(false),
+                        p.hasNonNull("time_left") ? p.get("time_left").asInt() : -1);
+
                 if (e.etat().equals("GAGNEE") || e.etat().equals("PERDUE")) {
                     sessionId = null;   // partie finie : rien à reprendre
+                    if (id != null) {
+                        List<String> restantes = new ArrayList<>(reprenables);
+                        restantes.remove(id);
+                        reprenables = List.copyOf(restantes);
+                    }
                 }
                 l.surEtat(e);
             }
@@ -166,7 +196,7 @@ public class ClientReseau implements AutoCloseable {
                 }
                 l.surErreur(code, m.texte("message"));
             }
-            default -> { }
+            default -> { }   // ROOMS, CHAT_MESSAGE... : pas encore gérés par l'interface
         }
     }
 
