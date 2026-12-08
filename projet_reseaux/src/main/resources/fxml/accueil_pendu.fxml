@@ -5,33 +5,124 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<BorderPane prefWidth="620.0" style="-fx-background-color: #647d6c;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="client.AccueilController">
-   <center>
-      <Pane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="390.0" prefWidth="620.0">
+<VBox alignment="TOP_CENTER" prefHeight="400.0" prefWidth="630.0" style="-fx-background-color: #7c9885;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="client.AccueilController">
+   <children>
+      <Label contentDisplay="CENTER" prefHeight="65.0" prefWidth="212.0" text="Jeu du Pendu" textAlignment="CENTER" textFill="#efefd0">
+         <font>
+            <Font name="Comic Sans MS" size="34.0" />
+         </font>
+         <VBox.margin>
+            <Insets bottom="10.0" top="10.0" />
+         </VBox.margin>
+      </Label>
+      <StackPane alignment="TOP_CENTER">
          <children>
-            <VBox alignment="TOP_CENTER" layoutX="51.0" layoutY="4.0" prefHeight="381.0" prefWidth="518.0">
+            <VBox fx:id="vueMenu" alignment="CENTER" prefHeight="200.0" prefWidth="100.0">
                <children>
-                  <Label contentDisplay="CENTER" prefHeight="65.0" prefWidth="212.0" text="Jeu du Pendu" textAlignment="CENTER" textFill="#efefd0">
+                  <SplitPane cacheShape="false" dividerPositions="0.5" pickOnBounds="false" prefHeight="253.0" prefWidth="590.0" style="-fx-background-color: transparent;">
+                    <items>
+                        <VBox alignment="TOP_CENTER">
+                           <children>
+                              <Label prefHeight="26.0" prefWidth="89.0" text="Mode Solo" textFill="#efefd0">
+                                 <font>
+                                    <Font name="System Bold Italic" size="17.0" />
+                                 </font>
+                              </Label>
+                              <Button fx:id="boutonJouer" defaultButton="true" mnemonicParsing="false" onAction="#nouvellePartieSolo" prefHeight="33.0" prefWidth="223.0" style="-fx-background-color: #efefd0; -fx-border-radius: 20px; -fx-border-width: 3; -fx-background-radius: 20px;" text="Nouvelle partie" textAlignment="CENTER" textFill="#687d6e" wrapText="true">
+                                 <font>
+                                    <Font name="Comic Sans MS Bold Italic" size="19.0" />
+                                 </font>
+                                 <opaqueInsets>
+                                    <Insets left="5.0" />
+                                 </opaqueInsets>
+                                 <VBox.margin>
+                                    <Insets top="25.0" />
+                                 </VBox.margin>
+                              </Button>
+                              <Button fx:id="boutonReprendre" defaultButton="true" mnemonicParsing="false" onAction="#reprendre" prefHeight="38.0" prefWidth="213.0" style="-fx-background-color: #a2c4d7;" text="Reprendre ma partie " textAlignment="CENTER" textFill="#5e7786" wrapText="true">
+                                 <font>
+                                    <Font name="Comic Sans MS Bold Italic" size="15.0" />
+                                 </font>
+                                 <opaqueInsets>
+                                    <Insets right="5.0" />
+                                 </opaqueInsets>
+                                 <VBox.margin>
+                                    <Insets top="30.0" />
+                                 </VBox.margin>
+                              </Button>
+                           </children>
+                        </VBox>
+                        <VBox alignment="TOP_CENTER">
+                           <children>
+                              <Label prefHeight="26.0" prefWidth="70.0" text="Mode VS" textFill="#efefd0">
+                                 <font>
+                                    <Font name="System Bold Italic" size="17.0" />
+                                 </font>
+                              </Label>
+                              <Button fx:id="boutonJouerMulti" defaultButton="true" mnemonicParsing="false" onAction="#creePartieMulti" prefHeight="33.0" prefWidth="229.0" style="-fx-background-color: #efefd0; -fx-border-radius: 20px; -fx-border-width: 3; -fx-background-radius: 20px;" text="Créer une partie" textAlignment="CENTER" textFill="#687d6e" wrapText="true">
+                                 <font>
+                                    <Font name="Comic Sans MS Bold Italic" size="19.0" />
+                                 </font>
+                                 <opaqueInsets>
+                                    <Insets left="5.0" />
+                                 </opaqueInsets>
+                                 <VBox.margin>
+                                    <Insets top="25.0" />
+                                 </VBox.margin>
+                              </Button>
+                              <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0">
+                                 <children>
+                                    <TextField fx:id="codeSalle" prefHeight="31.0" prefWidth="145.0">
+                                       <HBox.margin>
+                                          <Insets top="5.0" />
+                                       </HBox.margin>
+                                    </TextField>
+                                    <Button fx:id="boutonRejoindre" mnemonicParsing="false" onAction="#rejoindre" style="-fx-background-color: #a2c4d7;" text="Rejoindre" textFill="#5e7786">
+                                       <font>
+                                          <Font name="Comic Sans MS Bold Italic" size="14.0" />
+                                       </font>
+                                       <HBox.margin>
+                                          <Insets left="2.0" top="5.0" />
+                                       </HBox.margin>
+                                    </Button>
+                                 </children>
+                                 <VBox.margin>
+                                    <Insets />
+                                 </VBox.margin>
+                              </HBox>
+                           </children>
+                        </VBox>
+                    </items>
+                     <VBox.margin>
+                        <Insets top="20.0" />
+                     </VBox.margin>
+                  </SplitPane>
+                  <Label fx:id="labelMessage1" alignment="CENTER" contentDisplay="CENTER" prefHeight="39.0" prefWidth="399.0" textAlignment="CENTER" textFill="#efefd0" wrapText="true">
                      <font>
-                        <Font name="Comic Sans MS" size="34.0" />
+                        <Font name="System Bold" size="13.0" />
                      </font>
                      <VBox.margin>
-                        <Insets top="15.0" />
+                        <Insets bottom="5.0" top="20.0" />
                      </VBox.margin>
                   </Label>
-                  <Label alignment="TOP_LEFT" prefHeight="17.0" prefWidth="501.0" text="Se connecter/ S'inscrire" textFill="#efefd0">
+               </children>
+            </VBox>
+            <VBox fx:id="vueConnexion" alignment="TOP_CENTER" visible="false" StackPane.alignment="CENTER">
+               <children>
+                  <Label alignment="TOP_LEFT" prefHeight="0.0" prefWidth="625.0" text="Se connecter/ S'inscrire" textFill="#efefd0" VBox.vgrow="ALWAYS">
                      <font>
                         <Font size="15.0" />
                      </font>
                   </Label>
-                  <VBox prefHeight="111.0" prefWidth="530.0" style="-fx-border-color: #efefd0;">
+                  <VBox alignment="TOP_CENTER" prefHeight="117.0" prefWidth="620.0" style="-fx-border-color: #efefd0;">
                      <children>
                         <HBox alignment="CENTER" prefHeight="80.0" prefWidth="521.0">
                            <children>
@@ -42,7 +133,7 @@
                                           <Font size="13.0" />
                                        </font>
                                     </Label>
-                                    <TextField fx:id="champPseudo" alignment="BASELINE_LEFT" prefHeight="13.0" prefWidth="141.0">
+                                    <TextField fx:id="champPseudo" alignment="BASELINE_LEFT" prefHeight="25.0" prefWidth="138.0">
                                        <font>
                                           <Font name="System Bold Italic" size="12.0" />
                                        </font>
@@ -60,15 +151,18 @@
                                  </children>
                               </HBox>
                            </children>
+                           <VBox.margin>
+                              <Insets bottom="10.0" />
+                           </VBox.margin>
                         </HBox>
                         <Pane nodeOrientation="RIGHT_TO_LEFT" prefHeight="0.0" prefWidth="0.0">
                            <cursor>
                               <Cursor fx:constant="SW_RESIZE" />
                            </cursor>
                            <children>
-                              <Button fx:id="boutonInscrire" alignment="TOP_LEFT" contentDisplay="CENTER" mnemonicParsing="false" onAction="#inscrire" prefHeight="27.0" prefWidth="134.0" style="-fx-background-color: transparen;" text="Créer un compte" textFill="#efefd0">
+                              <Button fx:id="boutonInscrire" alignment="TOP_LEFT" contentDisplay="CENTER" layoutY="-5.0" mnemonicParsing="false" onAction="#inscrire" prefHeight="32.0" prefWidth="134.0" style="-fx-background-color: transparent;" text="Créer un compte" textFill="#efefd0">
                                  <font>
-                                    <Font size="13.0" />
+                                    <Font size="14.0" />
                                  </font>
                                  <opaqueInsets>
                                     <Insets />
@@ -80,50 +174,38 @@
                            </VBox.margin>
                         </Pane>
                      </children>
+                     <opaqueInsets>
+                        <Insets left="10.0" right="10.0" />
+                     </opaqueInsets>
                   </VBox>
-                  <Label fx:id="labelMessage" alignment="CENTER" contentDisplay="TOP" prefHeight="35.0" prefWidth="295.0" textAlignment="CENTER" textFill="#efefd0" wrapText="true">
+                  <Label fx:id="labelMessage" alignment="CENTER" contentDisplay="CENTER" prefHeight="27.0" prefWidth="399.0" textAlignment="CENTER" textFill="#efefd0" wrapText="true" VBox.vgrow="ALWAYS">
                      <font>
                         <Font name="System Bold" size="12.0" />
                      </font>
                      <VBox.margin>
-                        <Insets top="15.0" />
+                        <Insets bottom="10.0" top="20.0" />
                      </VBox.margin>
                   </Label>
-                  <HBox alignment="CENTER" prefHeight="100.0" prefWidth="451.0">
-                     <children>
-                        <Button fx:id="boutonReprendre" defaultButton="true" mnemonicParsing="false" onAction="#reprendre" prefHeight="39.0" prefWidth="184.0" style="-fx-background-color: #a2c4d7;" text="Reprendre la partie" textAlignment="CENTER" textFill="#5e7786" wrapText="true">
-                           <font>
-                              <Font name="Comic Sans MS Bold Italic" size="15.0" />
-                           </font>
-                           <opaqueInsets>
-                              <Insets right="5.0" />
-                           </opaqueInsets>
-                           <HBox.margin>
-                              <Insets right="5.0" />
-                           </HBox.margin>
-                        </Button>
-                        <Button fx:id="boutonJouer" defaultButton="true" mnemonicParsing="false" onAction="#jouer" prefHeight="50.0" prefWidth="192.0" style="-fx-background-color: #efefd0; -fx-border-radius: 20px; -fx-border-width: 3; -fx-background-radius: 20px;" text="JOUER" textAlignment="CENTER" textFill="#687d6e">
-                           <font>
-                              <Font name="Comic Sans MS Bold Italic" size="22.0" />
-                           </font>
-                           <HBox.margin>
-                              <Insets left="5.0" />
-                           </HBox.margin>
-                           <opaqueInsets>
-                              <Insets left="5.0" />
-                           </opaqueInsets>
-                        </Button>
-                     </children>
-                     <VBox.margin>
-                        <Insets bottom="20.0" top="30.0" />
-                     </VBox.margin>
+                  <Button fx:id="boutonCommencer" defaultButton="true" mnemonicParsing="false" onAction="#commencer" prefHeight="50.0" prefWidth="192.0" style="-fx-background-color: #efefd0; -fx-border-radius: 20px; -fx-border-width: 3; -fx-background-radius: 20px;" text="COMMENCER" textAlignment="CENTER" textFill="#687d6e">
+                     <font>
+                        <Font name="Comic Sans MS Bold Italic" size="22.0" />
+                     </font>
                      <opaqueInsets>
-                        <Insets />
+                        <Insets left="5.0" />
                      </opaqueInsets>
-                  </HBox>
+                     <VBox.margin>
+                        <Insets top="5.0" />
+                     </VBox.margin>
+                  </Button>
                </children>
+               <StackPane.margin>
+                  <Insets bottom="5.0" left="5.0" right="5.0" top="5.0" />
+               </StackPane.margin>
             </VBox>
          </children>
-      </Pane>
-   </center>
-</BorderPane>
+         <VBox.margin>
+            <Insets left="20.0" right="20.0" />
+         </VBox.margin>
+      </StackPane>
+   </children>
+</VBox>
