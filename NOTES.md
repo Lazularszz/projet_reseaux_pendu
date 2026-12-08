@@ -63,6 +63,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   `RESUME` (`history: true`). `CHAT_OK` renvoie `delivered`. Limitation de débit par connexion
   dans `ClientHandler` (`RATE_LIMITED`). Non dédoublonné par `request_id`.
 - **Persistance des parties** : `DepotParties` écrit toutes les parties et leurs sessions dans `parties.json` (écriture atomique par un thread dédié, déclenchée par `Partie.changer`). `GestionnaireParties` recharge le fichier au démarrage, toutes les sessions revenant déconnectées, et ce que la purge retire de la mémoire est retiré du fichier. La mémoire des réponses par `request_id` est conservée, donc l'idempotence survit au redémarrage. La mémoire des réponses a son propre verrou dans `Session` pour éviter un blocage avec le thread de sauvegarde.
+- **Interface graphique** : connexion et inscription, menu (partie solo, création d'une partie à deux avec affichage du code, rejoindre par code, reprise), écran de jeu avec clavier, image du pendu, chronomètre resynchronisé à chaque `STATE`, boutons Sauvegarder, Abandonner (`QUIT`) et Menu. Les `STATE` envoyés spontanément par le serveur (coup de l'adversaire, arrivée du second joueur, fin de partie) sont affichés.
 
 ## Restant à faire
 
@@ -70,14 +71,24 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   et les formats de messages, la machine à états, la gestion des erreurs, la gestion des sessions et des 
   déconnexions, ainsi que les principaux choix techniques et leur justification. `PROTOCOLE.md` répond
   en grande partie à toutes ces questions, mais un compte rendu PDF serait bien plus avenant.
-- Interface graphique : l'écran de jeu ne gère que le solo (pas de partie à deux, ni de saisie du mot).
-- Interface graphique : afficher le temps restant (`time_left`) et réagir aux changements d'état
-  qui arrivent sans action du joueur (dépassement de délai).
-- Interface graphique : rejeu des requêtes sans réponse après une reprise (le client console l'a déjà).
-- Interface graphique : choix de la partie à reprendre. Le serveur renvoie toute la liste
-  (`resumable`) et la console permet de choisir (`resume <session_id>`), mais l'interface
-  semble reprendre toujours la première.
+- **Interface graphique, fonctionnalités absentes** :
+    - liste des salles publiques (`LIST_ROOMS` / `ROOMS`) : une partie créée depuis l'interface est toujours privée ;
+    - chat (`CHAT`, `CHAT_OK`, `CHAT_MESSAGE`) : ces messages sont ignorés ;
+    - choix de la partie à reprendre : le client reprend toujours la première de `resumable`, ou la dernière partie jouée ;
+    - rejouer après la fin d'une partie : seul le bouton Menu est proposé ;
+    - reconnexion automatique après une coupure : il faut relancer l'application et se reconnecter.
 - Chiffrer les échanges (TLS) : voir « Limites connues ».
+
+## Défauts connus de l'interface graphique
+
+- **Menu pendant une partie à deux** : le bouton Menu sauvegarde la partie (`SAVE`) sans demander confirmation. L'adversaire passe en `EN_ATTENTE` jusqu'à la reprise, ce qui est le comportement prévu, mais un clic accidentel le bloque. Une confirmation serait préférable.
+- **Abandonner** : aucune confirmation avant l'envoi de `QUIT`, qui fait perdre la partie immédiatement.
+- **Vidage de `reprenables`** : sur `UNKNOWN_SESSION` ou `TIMEOUT`, `ClientReseau` vide toute la liste des parties reprenables, pas seulement la partie concernée.
+- **Reprise après le menu** : après un retour au menu, la liste `reprenables` n'est pas mise à jour. Le bouton Reprendre ne propose que la dernière partie jouée, jusqu'à la prochaine connexion.
+- **Erreur affichée pour une autre action** : `JeuController.surErreur` réactive la dernière lettre pour toute erreur, même si elle ne vient pas d'une lettre (par exemple `SAVE` refusé).
+- **Messages d'erreur bruts** : l'écran de jeu affiche « Erreur CODE : message » sans traduction.
+- **Écran de jeu bloqué** : si le chargement du menu échoue après un clic sur Menu, la partie est déjà désactivée et le joueur reste sur un écran inerte.
+- **Cosmétique** : le commentaire de `JeuController` cite `pendu0.png ... pendu7.png`, mais le code charge `pendu_N.png`.
 
 ## Limites connues
 
