@@ -18,7 +18,10 @@ import java.util.concurrent.TimeUnit;
 public class Serveur {
     public static final int PORT_DEFAUT = 5000;
 
-    private final GestionnaireParties gestionnaire = new GestionnaireParties(new Dictionnaire());
+    // Les parties sont rechargées depuis parties.json au démarrage et recopiées à chaque changement.
+    // -Dpendu.parties=<chemin> pour un autre fichier (utile pour les tests)
+    private final GestionnaireParties gestionnaire = new GestionnaireParties(new Dictionnaire(),
+            Path.of(System.getProperty("pendu.parties", "parties.json")));
 
     private final GestionnaireComptes comptes = new GestionnaireComptes(Path.of("comptes.json"));
 
@@ -70,6 +73,9 @@ public class Serveur {
     // ===== Démarrage =====
 
     public void demarrer(int port) throws IOException {
+        // Arrêt propre (Ctrl+C) : dernière écriture du fichier, sans attendre le thread de sauvegarde
+        Runtime.getRuntime().addShutdownHook(
+                new Thread(gestionnaire::sauvegarderMaintenant, "sauvegarde-finale"));
         ScheduledExecutorService purge = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "purge");
             t.setDaemon(true);

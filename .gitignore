@@ -3,3 +3,6 @@
 target/
 out/
 comptes.json
+parties.json
+parties.json.tmp
+parties.json.corrompu

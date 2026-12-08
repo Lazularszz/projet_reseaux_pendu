@@ -70,6 +70,7 @@ public class PartieMulti extends Partie {
         MessageChat message = new MessageChat(expediteur.getJoueur().getPseudonyme(), texte);
         historique.addLast(message);
         if (historique.size() > HISTORIQUE_MAX) historique.removeFirst();
+        changer();
         int livres = 0;
         for (Session s : getSessions()) {
             if (s != expediteur && s.estConnectee()) {
@@ -82,6 +83,25 @@ public class PartieMulti extends Partie {
 
     public synchronized List<MessageChat> getHistorique() {
         return List.copyOf(historique);
+    }
+
+    // ===== Persistance =====
+
+    @Override
+    protected synchronized DepotParties.PartieSauvee decrire() {
+        return super.decrire().avecMulti(code, publique, indexTour,
+                vainqueur == null ? null : vainqueur.getIdentifiant(), List.copyOf(historique));
+    }
+
+    @Override
+    protected void restaurerSpecifique(DepotParties.PartieSauvee d) {
+        indexTour = d.indexTour();
+        if (d.vainqueur() != null) {
+            vainqueur = getSessions().stream()
+                    .filter(s -> s.getIdentifiant().equals(d.vainqueur()))
+                    .findFirst().orElse(null);
+        }
+        if (d.historique() != null) historique.addAll(d.historique());
     }
 
     @Override

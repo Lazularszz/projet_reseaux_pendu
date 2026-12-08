@@ -28,6 +28,7 @@ public class Partie {
     private Instant termineeLe;   // null tant que la partie n'est pas terminée
     private Duration dureeTour;      // null = pas de chronomètre
     private Instant echeance;        // fin du tour courant, null si le chronomètre ne tourne pas
+    private volatile Runnable surChangement = () -> { };   // prévient le gestionnaire (sauvegarde)
 
     public Partie(int numero, Mot mot, int nbJoueursRequis, int maxErreursAcceptees) {
         this.numero = numero;
@@ -89,6 +90,7 @@ public class Partie {
         Session s = new Session(j, this);
         sessions.add(s);
         recalculerEtat();
+        changer();
         notifierTous();
         return s;
     }
@@ -100,6 +102,7 @@ public class Partie {
         if (!s.estConnectee()) return;
         s.marquerDeconnectee();
         recalculerEtat();
+        changer();
         if (!etaitTerminee) {
             notifierTous();
         }
@@ -120,6 +123,7 @@ public class Partie {
         boolean etaitTerminee = (etat == EtatPartie.GAGNEE || etat == EtatPartie.PERDUE);
         s.marquerConnectee();
         recalculerEtat();
+        changer();
         if (!etaitTerminee) {
             notifierTous();
         }
@@ -148,6 +152,7 @@ public class Partie {
         }
         delaiDepasse();
         if (etat == EtatPartie.EN_COURS) relancerChrono();
+        changer();
         notifierTous();
         return true;
     }
@@ -196,6 +201,7 @@ public class Partie {
         ResultatCoup r = appliquer(lettre);
         apresCoup(s, r);                               // point d'extension
         if (etat == EtatPartie.EN_COURS) relancerChrono();
+        changer();
         notifierTous();
         return r;
     }
@@ -236,6 +242,7 @@ public class Partie {
         }
         apresCoup(s, r);                               // point d'extension
         if (etat == EtatPartie.EN_COURS) relancerChrono();
+        changer();
         notifierTous();
         return r;
     }
@@ -248,6 +255,7 @@ public class Partie {
         verifierConnectee(s);
         apresAbandon(s);                 // point d'extension
         terminer(EtatPartie.PERDUE);
+        changer();
         notifierTous();                  // l'adversaire connecté apprend la fin de la partie
     }
 
@@ -312,6 +320,7 @@ public class Partie {
         s.marquerExpiree();
         EtatPartie avant = etat;
         apresExpiration(s);
+        changer();
         if (etat != avant) {
             notifierTous();   // forfait : l'adversaire connecté apprend la fin de la partie
         }
@@ -323,6 +332,63 @@ public class Partie {
         boolean abandonnee = !sessions.isEmpty() && sessions.stream().allMatch(Session::estExpiree);
         return terminee || abandonnee;
     }
+
+    // ===== Persistance (parties.json) =====
+
+    /* package-private */ void setSurChangement(Runnable r) {
+        this.surChangement = (r == null) ? () -> { } : r;
+    }
+
+    // À appeler après toute modification de l'état. Ne fait que signaler : aucune écriture ici,
+    // on est souvent sous le verrou de la partie.
+    protected void changer() {
+        surChangement.run();
+    }
+
+    // Instantané complet de la partie et de ses sessions ; null tant que personne n'a rejoint.
+    // Les sessions sont lues hors du verrou de la partie (voir Session.verrouReponses).
+    /* package-private */ DepotParties.PartieSauvee sauvegarder() {
+        DepotParties.PartieSauvee base;
+        List<Session> copie;
+        synchronized (this) {
+            if (sessions.isEmpty()) return null;
+            copie = List.copyOf(sessions);
+            base = decrire();
+        }
+        return base.avecSessions(copie.stream().map(Session::sauvegarder).toList());
+    }
+
+    // Les champs propres à une sous-classe sont ajoutés par redéfinition (PartieMulti)
+    protected DepotParties.PartieSauvee decrire() {
+        return new DepotParties.PartieSauvee(numero, mot.getMotCache(), nbJoueursRequis,
+                maxErreursAcceptees, etat.name(), getLettresProposees(), nbErreurs, demarree,
+                termineeLe == null ? null : termineeLe.toEpochMilli(),
+                null, false, 0, null, List.of(), List.of());
+    }
+
+    // Rétablit l'état d'une partie qui vient d'être construite avec son mot. Toutes les sessions
+    // reviennent déconnectées : l'état est recalculé en conséquence, et le chronomètre est arrêté.
+    /* package-private */ synchronized void restaurer(DepotParties.PartieSauvee d, List<Session> restaurees) {
+        for (char c : d.lettres().toCharArray()) {
+            lettresProposees.add(c);
+            mot.contient(c);                      // dévoile les lettres déjà trouvées
+        }
+        nbErreurs = d.nbErreurs();
+        demarree = d.demarree();
+        termineeLe = (d.termineeLe() == null) ? null : Instant.ofEpochMilli(d.termineeLe());
+        sessions.addAll(restaurees);
+        EtatPartie sauve = EtatPartie.valueOf(d.etat());
+        if (sauve == EtatPartie.GAGNEE || sauve == EtatPartie.PERDUE) {
+            etat = sauve;
+        } else {
+            etat = EtatPartie.EN_ATTENTE;
+            recalculerEtat();                     // personne n'est connecté : SAUVEGARDEE ou EN_ATTENTE
+        }
+        echeance = null;
+        restaurerSpecifique(d);
+    }
+
+    protected void restaurerSpecifique(DepotParties.PartieSauvee d) { }
 
     private void notifierTous() {
         for (Session s : sessions) {

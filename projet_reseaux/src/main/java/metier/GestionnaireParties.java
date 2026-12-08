@@ -13,6 +13,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.security.SecureRandom;
 import java.util.Locale;
+import java.nio.file.Path;
+import java.util.Objects;
 
 public class GestionnaireParties {
 
@@ -40,8 +42,87 @@ public class GestionnaireParties {
     // Multi uniquement
     private final Map<String, PartieMulti> partiesParCode = new ConcurrentHashMap<>();
 
+    // null = pas de persistance (tests, console locale)
+    private final DepotParties depot;
+
     public GestionnaireParties(Dictionnaire dictionnaire) {
+        this(dictionnaire, null);
+    }
+
+    /**
+     * Avec un fichier, les parties sont rechargées au démarrage, puis recopiées dans le fichier
+     * à chaque changement : un arrêt brutal du serveur ne les perd pas.
+     */
+    public GestionnaireParties(Dictionnaire dictionnaire, Path fichier) {
         this.dictionnaire = dictionnaire;
+        if (fichier == null) {
+            this.depot = null;
+        } else {
+            this.depot = new DepotParties(fichier);
+            charger();
+            this.depot.demarrer(this::instantane);
+        }
+    }
+
+    // ============================================================
+    // PERSISTANCE (parties.json)
+    // ============================================================
+    private void demander() {
+        if (depot != null) depot.demander();
+    }
+
+    /** Écrit tout de suite l'état courant (arrêt propre du serveur). */
+    public void sauvegarderMaintenant() {
+        if (depot != null) depot.ecrireMaintenant();
+    }
+
+    // Instantané de ce qui est en mémoire. Les parties sont lues une par une, chacune sous son verrou.
+    private DepotParties.Contenu instantane() {
+        List<DepotParties.PartieSauvee> liste = parties.values().stream()
+                .sorted(Comparator.comparingInt(Partie::getNumero))
+                .map(Partie::sauvegarder)
+                .filter(Objects::nonNull)
+                .toList();
+        return new DepotParties.Contenu(compteurParties.get(), liste);
+    }
+
+    // Rechargement au démarrage : toutes les sessions reviennent déconnectées
+    private void charger() {
+        DepotParties.Contenu contenu = depot.lire();
+        if (contenu == null) return;
+        int maxNumero = contenu.compteur();
+        int rechargees = 0;
+        for (DepotParties.PartieSauvee d : contenu.parties()) {
+            try {
+                restaurer(d);
+                maxNumero = Math.max(maxNumero, d.numero());
+                rechargees++;
+            } catch (RuntimeException e) {
+                System.err.println("[persistance] partie " + d.numero() + " ignorée : " + e);
+            }
+        }
+        compteurParties.set(maxNumero);
+        System.out.println("[persistance] " + rechargees + " partie(s) rechargée(s)");
+    }
+
+    private void restaurer(DepotParties.PartieSauvee d) {
+        Mot mot = new Mot(d.mot());
+        Partie partie = (d.code() == null)
+                ? new Partie(d.numero(), mot, d.nbJoueursRequis(), d.maxErreurs())
+                : new PartieMulti(d.numero(), mot, d.nbJoueursRequis(), d.maxErreurs(),
+                d.code(), d.publique());
+        List<Session> restaurees = d.sessions().stream().map(sd -> new Session(sd, partie)).toList();
+        partie.setDureeTour(DUREE_TOUR_PAR_DEFAUT);
+        partie.restaurer(d, restaurees);
+        partie.setSurChangement(this::demander);
+
+        parties.put(d.numero(), partie);
+        // une session expirée n'est plus reprenable : comme à la purge, on ne la remet pas en table
+        restaurees.stream().filter(s -> !s.estExpiree())
+                .forEach(s -> sessions.put(s.getIdentifiant(), s));
+        if (partie instanceof PartieMulti m) {
+            partiesParCode.put(m.getCode(), m);
+        }
     }
 
     // ============================================================
@@ -69,6 +150,7 @@ public class GestionnaireParties {
                 ? creerSolo(numero, mot)
                 : creerMulti(numero, mot, nbJoueursRequis, publique);
 
+        partie.setSurChangement(this::demander);   // avant toute modification de la partie
         parties.put(numero, partie);
         partie.setDureeTour(DUREE_TOUR_PAR_DEFAUT);
         return inscrire(partie, joueur);
@@ -206,6 +288,7 @@ public class GestionnaireParties {
         Instant limiteTerminee = now.minus(delaiPartieTerminee);
 
         int retirees = 0;
+        boolean supprimees = false;
         for (Session s : sessions.values()) {
             if (s.getPartie().expirer(s, limiteReprise)) {
                 sessions.remove(s.getIdentifiant(), s);
@@ -219,8 +302,10 @@ public class GestionnaireParties {
                 if (p instanceof PartieMulti m) {
                     partiesParCode.remove(m.getCode(), m);
                 }
+                supprimees = true;
             }
         }
+        if (supprimees) demander();   // ce qui sort de la mémoire sort aussi du fichier
         return retirees;
     }
 }

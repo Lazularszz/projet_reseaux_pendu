@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
+import metier.enums.ResultatCoup;
 
 public class Session {
     private static final int NB_REPONSES_MEMORISEES = 20;
@@ -21,7 +22,13 @@ public class Session {
     private volatile Instant deconnecteDepuis;      // null tant que le joueur est connecté
     private volatile boolean expiree;
     private volatile Consumer<Partie> ecouteur = p -> { };
-    private long dernierRequestId = 0;              // protégé par synchronized
+
+    // Mémoire des réponses (idempotence). Protégée par verrouReponses, un verrou à part :
+    // le sauvegardeur le prend pendant que la partie est verrouillée, alors que
+    // executerUneFois prend le verrou de la session puis celui de la partie.
+    // Avec un seul verrou, les deux threads s'attendraient mutuellement.
+    private final Object verrouReponses = new Object();
+    private long dernierRequestId = 0;
     private final Map<Long, Object> reponses = new LinkedHashMap<>() {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Long, Object> eldest) {
@@ -40,6 +47,21 @@ public class Session {
         this.joueur = joueur;
         this.partie = partie;
         this.connecte = true;
+    }
+
+    // Restauration depuis parties.json : la session revient déconnectée, personne n'est connecté
+    // après un redémarrage. Si elle était connectée à l'arrêt, le délai de reprise repart de maintenant.
+    /* package-private */ Session(DepotParties.SessionSauvee d, Partie partie) {
+        this.identifiant = d.id();
+        this.joueur = new Joueur(d.pseudo());
+        this.partie = partie;
+        this.connecte = false;
+        this.deconnecteDepuis = (d.deconnecteDepuis() == null)
+                ? Instant.now() : Instant.ofEpochMilli(d.deconnecteDepuis());
+        this.expiree = d.expiree();
+        this.dernierRequestId = d.dernierRequestId();
+        d.reponses().forEach((id, v) ->
+                reponses.put(id, "OK".equals(v) ? Boolean.TRUE : ResultatCoup.valueOf(v)));
     }
 
     public String getIdentifiant() { return identifiant; }
@@ -74,14 +96,34 @@ public class Session {
     // Si l'action lève une exception, rien n'est mémorisé.
     @SuppressWarnings("unchecked")
     public synchronized <T> T executerUneFois(long requestId, Supplier<T> action) {
-        if (reponses.containsKey(requestId)) {
-            return (T) reponses.get(requestId);
+        synchronized (verrouReponses) {
+            if (reponses.containsKey(requestId)) {
+                return (T) reponses.get(requestId);
+            }
         }
         T resultat = action.get();
-        reponses.put(requestId, resultat);
-        dernierRequestId = Math.max(dernierRequestId, requestId);
+        synchronized (verrouReponses) {
+            reponses.put(requestId, resultat);
+            dernierRequestId = Math.max(dernierRequestId, requestId);
+        }
+        partie.changer();   // la mémoire des réponses fait partie de l'état sauvegardé
         return resultat;
     }
 
-    public synchronized long getDernierRequestId() { return dernierRequestId; }
+    public long getDernierRequestId() {
+        synchronized (verrouReponses) { return dernierRequestId; }
+    }
+
+    // Instantané pour parties.json. Ne prend que verrouReponses (voir plus haut).
+    /* package-private */ DepotParties.SessionSauvee sauvegarder() {
+        Map<Long, String> copie = new LinkedHashMap<>();
+        long dernier;
+        synchronized (verrouReponses) {
+            reponses.forEach((id, v) -> copie.put(id, v instanceof ResultatCoup r ? r.name() : "OK"));
+            dernier = dernierRequestId;
+        }
+        Instant depuis = deconnecteDepuis;
+        return new DepotParties.SessionSauvee(identifiant, joueur.getPseudonyme(),
+                depuis == null ? null : depuis.toEpochMilli(), expiree, dernier, copie);
+    }
 }
