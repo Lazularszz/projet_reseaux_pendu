@@ -3,7 +3,7 @@ package serveur;
 import metier.*;
 import metier.exceptions.PenduException;
 
-import javax.net.ssl.SSLServerSocketFactory;
+import protocole.Tls;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -100,11 +100,25 @@ public class Serveur {
             }
         }, 1, 1, TimeUnit.SECONDS);
 
-        try (ServerSocket ecoute = SSLServerSocketFactory.getDefault().createServerSocket(port)) {
-            System.out.println("Serveur du pendu en écoute sur le port " + port);
+        try (ServerSocket ecoute = Tls.ouvrirServeur(port)) {
+            System.out.println("Serveur du pendu en écoute sur le port " + port
+                    + (Tls.actif() ? " (TLS)" : ""));
+            if (!Tls.actif()) {
+                System.out.println("[securite] TLS desactive : les mots de passe circulent en clair "
+                        + "(activer avec -Dpendu.tls=true, voir README)");
+            }
             while (true) {
                 Socket socket = ecoute.accept();
-                Thread.ofVirtual().start(new ClientHandler(socket, this));
+                Thread.ofVirtual().start(() -> {
+                    try {
+                        Tls.handshakeServeur(socket);   // dans le thread du client : n'arrête pas l'acceptation
+                    } catch (IOException e) {
+                        System.out.println("[tls] connexion refusée : " + e.getMessage());
+                        try { socket.close(); } catch (IOException ignore) { }
+                        return;
+                    }
+                    new ClientHandler(socket, this).run();
+                });
             }
         }
     }

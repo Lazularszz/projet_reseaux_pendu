@@ -31,6 +31,10 @@ public class AppPendu extends Application {
         String hote = args.size() > 0 ? args.get(0) : HOTE_PAR_DEFAUT;
         int port = args.size() > 1 ? Integer.parseInt(args.get(1)) : PORT_PAR_DEFAUT;
 
+        // Troisième argument facultatif : "tls" active le chiffrement (truststore : voir protocole.Tls)
+        if (args.size() > 2 && args.get(2).equalsIgnoreCase("tls")) {
+            System.setProperty("pendu.tls", "true");
+        }
         accueil.demarrer(reseau, hote, port);
     }
 }

@@ -9,9 +9,7 @@ import protocole.exceptions.InvalidMessageException;
 import protocole.Message;
 import protocole.TypeMessage;
 
-import javax.net.ssl.SSLParameters;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
+import protocole.Tls;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -49,14 +47,8 @@ public class ClientReseau implements AutoCloseable {
     // ===== Connexion =====
 
     // Ouvre seulement la socket : l'authentification est une étape séparée
-    //Adapté à la connection TLS
     public void connecter(String hote, int port) throws IOException {
-        SSLSocket s = (SSLSocket) SSLSocketFactory.getDefault().createSocket(hote, port);
-        SSLParameters params = s.getSSLParameters();
-        params.setEndpointIdentificationAlgorithm("HTTPS");   // vérifie que le certificat correspond à l'hôte
-        s.setSSLParameters(params);
-        s.startHandshake();                                   // échoue ici si le certificat est refusé
-        socket = s;
+        socket = Tls.ouvrirClient(hote, port);
         out = new DataOutputStream(socket.getOutputStream());
         demarrerLecture(new DataInputStream(socket.getInputStream()));
     }
