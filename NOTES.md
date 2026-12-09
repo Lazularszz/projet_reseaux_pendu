@@ -29,8 +29,6 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - **Reprise liée au compte** : plus de jeton. `RESUME` n'est accepté que du joueur propriétaire de la
   session, et le `WELCOME` renvoie la liste `resumable` des sessions reprenables
   (`GestionnaireParties.sessionsReprenables`). Le client n'a plus rien à mémoriser.
-- **Interface graphique** : écran d'accueil (connexion, création de compte, jouer, reprendre) puis
-  écran de jeu.
 - **Test réseau** : serveur lancé depuis le jar sur un PC, partie à deux jouée de bout en bout
   depuis un second PC, sur un partage de connexion de téléphone (réseau prévu pour la démo).
   Sur eduroam, la connexion échoue (isolation des clients Wi-Fi probable).
@@ -63,7 +61,8 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   `RESUME` (`history: true`). `CHAT_OK` renvoie `delivered`. Limitation de débit par connexion
   dans `ClientHandler` (`RATE_LIMITED`). Non dédoublonné par `request_id`.
 - **Persistance des parties** : `DepotParties` écrit toutes les parties et leurs sessions dans `parties.json` (écriture atomique par un thread dédié, déclenchée par `Partie.changer`). `GestionnaireParties` recharge le fichier au démarrage, toutes les sessions revenant déconnectées, et ce que la purge retire de la mémoire est retiré du fichier. La mémoire des réponses par `request_id` est conservée, donc l'idempotence survit au redémarrage. La mémoire des réponses a son propre verrou dans `Session` pour éviter un blocage avec le thread de sauvegarde.
-- **Interface graphique** : connexion et inscription, menu (partie solo, création d'une partie à deux avec affichage du code, rejoindre par code, reprise), écran de jeu avec clavier, image du pendu, chronomètre resynchronisé à chaque `STATE`, boutons Sauvegarder, Abandonner (`QUIT`) et Menu. Les `STATE` envoyés spontanément par le serveur (coup de l'adversaire, arrivée du second joueur, fin de partie) sont affichés.
+- **Interface graphique** : connexion et inscription, menu (partie solo, création d'une partie à deux avec affichage du code, rejoindre par code, reprise), écran de jeu avec clavier, image du pendu, chronomètre resynchronisé à chaque `STATE`, saisie du mot entier, chat dans les parties à deux, menu déroulant « Partie » (Sauvegarder, Abandonner, Retour au menu). Les `STATE` envoyés spontanément par le serveur (coup de l'adversaire, arrivée du second joueur, fin de partie) sont affichés. Le TLS s'active par un troisième argument (`tls`).
+- **TLS facultatif** : classe `protocole.Tls` (sockets en clair ou TLS selon `-Dpendu.tls`, keystore et truststore PKCS12, handshake dans le thread du client avec un délai de 10 s). Certificat auto-signé épinglé côté client, donc pas de vérification du nom d'hôte. Le serveur avertit au démarrage quand le TLS est désactivé.
 
 ## Restant à faire
 
@@ -73,11 +72,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   en grande partie à toutes ces questions, mais un compte rendu PDF serait bien plus avenant.
 - **Interface graphique, fonctionnalités absentes** :
     - liste des salles publiques (`LIST_ROOMS` / `ROOMS`) : une partie créée depuis l'interface est toujours privée ;
-    - chat (`CHAT`, `CHAT_OK`, `CHAT_MESSAGE`) : ces messages sont ignorés ;
-    - choix de la partie à reprendre : le client reprend toujours la première de `resumable`, ou la dernière partie jouée ;
-    - rejouer après la fin d'une partie : seul le bouton Menu est proposé ;
     - reconnexion automatique après une coupure : il faut relancer l'application et se reconnecter.
-- Chiffrer les échanges (TLS) : voir « Limites connues ».
 
 ## Défauts connus de l'interface graphique
 
@@ -89,11 +84,12 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - **Messages d'erreur bruts** : l'écran de jeu affiche « Erreur CODE : message » sans traduction.
 - **Écran de jeu bloqué** : si le chargement du menu échoue après un clic sur Menu, la partie est déjà désactivée et le joueur reste sur un écran inerte.
 - **Cosmétique** : le commentaire de `JeuController` cite `pendu0.png ... pendu7.png`, mais le code charge `pendu_N.png`.
+- **Historique du chat à la reprise** : l'historique est envoyé juste après le `STATE`, peut-être avant que l'écran de jeu soit devenu l'écouteur ; ces messages pourraient être perdus (à vérifier).
+- **Chat** : le message est affiché localement même si le serveur le refuse (`RATE_LIMITED`, message trop long).
 
 ## Limites connues
 
-- **Le mot de passe circule en clair** sur le réseau : sans TLS, il peut être lu par quelqu'un
-  qui écoute le réseau (partage de connexion, Wi-Fi partagé). Seul son stockage est protégé.
+- **TLS facultatif** : sans `-Dpendu.tls=true`, le mot de passe circule en clair sur le réseau (le serveur l'indique au démarrage). Le certificat est auto-signé, valable 365 jours, sans autorité de certification ni renouvellement automatique.
 - Le délai après un échec de connexion est propre à la connexion : se reconnecter remet le compteur à zéro.
 - Les parties sont recopiées dans `parties.json` à chaque changement et rechargées au démarrage. Un arrêt brutal peut perdre les dernières dizaines de millisecondes. Le fichier contient les mots en clair, et il est créé dans le dossier de lancement du serveur (comme `comptes.json`).
 - `comptes.json` est créé dans le dossier de lancement du serveur : lancé ailleurs, le serveur ne voit
@@ -114,10 +110,11 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   Le chronomètre repart de zéro à la reprise d'une partie : il ne conserve pas le temps restant.
 - Un message de chat envoyé au moment précis où un joueur arrive peut lui parvenir deux fois (en
   direct et dans l'historique) ; `CHAT` n'est pas dédoublonné par `request_id`.
+- L'interface graphique reprend toujours la première partie reprenable et ne propose pas de « rejouer » après une partie : on repasse par le menu. Le client console permet de choisir la partie (`resume <session_id>`).
 
 ## Pistes d'amélioration
 
-- **TLS** pour protéger le mot de passe et les échanges.
+- **TLS** : renouvellement du certificat, certificat signé par une autorité, vérification du nom d'hôte en option, authentification du client par certificat.
 - **Dédoublonnage de `NEW_GAME` et `JOIN_GAME`** : mémoriser par compte le `request_id` et le
   `session_id` créé, pour qu'une retransmission après coupure renvoie la même session au lieu d'en 
   créer une autre. Les `request_id` doivent alors rester uniques d'une connexion à l'autre.
