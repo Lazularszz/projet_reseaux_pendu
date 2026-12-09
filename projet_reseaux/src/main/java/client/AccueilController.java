@@ -31,10 +31,23 @@ public class AccueilController implements EcouteurClient {
     private boolean menuAffiche;
     private boolean demandeEnCours;   // une requête de partie attend sa réponse
 
+    @FXML private CheckBox casePublique;
+    @FXML private ListView<SalleOuverte> listeSalles;
+
     @FXML
     private void initialize() {
         basculer(false);
+        listeSalles.getSelectionModel().selectedItemProperty().addListener((obs, a, salle) -> {
+            if (salle != null) codeSalle.setText(salle.code());
+        });
+        listeSalles.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2 && listeSalles.getSelectionModel().getSelectedItem() != null) {
+                rejoindre();
+            }
+        });
+        listeSalles.setPlaceholder(new Label("Aucune salle publique ouverte"));
     }
+
 
     // ===== Démarrage =====
 
@@ -96,8 +109,18 @@ public class AccueilController implements EcouteurClient {
     // ===== Vue menu =====
 
     @FXML private void nouvellePartieSolo() { demanderPartie(() -> reseau.nouvellePartie(1)); }
-    @FXML private void creerPartieMulti()   { demanderPartie(() -> reseau.nouvellePartie(2)); }
     @FXML private void reprendre()          { demanderPartie(reseau::reprendre); }
+
+    @FXML private void creerPartieMulti() {
+        demanderPartie(() -> reseau.nouvellePartie(2, casePublique.isSelected()));
+    }
+
+    @FXML private void actualiserSalles() { reseau.listerSalles(); }
+
+    @Override
+    public void surSalles(List<SalleOuverte> salles) {
+        Platform.runLater(() -> listeSalles.getItems().setAll(salles));
+    }
 
     @FXML
     private void rejoindre() {

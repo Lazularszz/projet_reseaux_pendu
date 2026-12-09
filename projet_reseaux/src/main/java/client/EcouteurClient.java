@@ -9,4 +9,5 @@ public interface EcouteurClient {
     void surErreur(String code, String message);
     void surDeconnexion(String raison);
     default void surChat(String auteur, String texte, boolean historique) { }
+    default void surSalles(List<SalleOuverte> salles) { }
 }

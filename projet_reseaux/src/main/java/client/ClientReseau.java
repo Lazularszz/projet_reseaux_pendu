@@ -98,6 +98,10 @@ public class ClientReseau implements AutoCloseable {
         envoyer(new Message(TypeMessage.NEW_GAME, prochainId(), null, p));
     }
 
+    public void listerSalles() {
+        envoyer(new Message(TypeMessage.LIST_ROOMS, prochainId(), null, null));
+    }
+
     public void rejoindre(String code) {
         envoyer(new Message(TypeMessage.JOIN_GAME, prochainId(), null, payload("code", code)));
     }
@@ -220,7 +224,17 @@ public class ClientReseau implements AutoCloseable {
                 l.surChat(p.path("from").asText(), p.path("text").asText(),
                         p.path("history").asBoolean(false));
             }
-            default -> { }   // ROOMS, CHAT_MESSAGE... : pas encore gérés par l'interface
+
+            case TypeMessage.ROOMS -> {
+                List<SalleOuverte> salles = new ArrayList<>();
+                for (JsonNode s : m.getPayload().path("rooms")) {
+                    salles.add(new SalleOuverte(s.path("code").asText(), s.path("host").asText(),
+                            s.path("players").asInt(), s.path("capacity").asInt()));
+                }
+                l.surSalles(List.copyOf(salles));
+            }
+
+            default -> { }
         }
     }
 
