@@ -110,7 +110,7 @@ Chaque `STATE` porte le `session_id` au niveau racine, ce qui permet au client d
 - un délai de tour est dépassé (section 6.1) ;
 - un joueur perd par forfait ou abandonne avec `QUIT` (section 5.5).
 
-**Payload de `ERROR`** : `code` (voir section 6) et `message` (description lisible). `request_id` est recopié quand l'erreur répond à une requête qui en portait un.
+**Payload de `ERROR`** : `code` (voir section 7) et `message` (description lisible). `request_id` est recopié quand l'erreur répond à une requête qui en portait un.
 
 ### 5.3 Exemples
 
