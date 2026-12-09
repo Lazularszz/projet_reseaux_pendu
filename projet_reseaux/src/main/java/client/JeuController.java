@@ -93,10 +93,9 @@ public class JeuController implements EcouteurClient {
 
         // Clavier : taper une lettre équivaut à cliquer sur le bouton
         clavier = e -> {
-            if (champChat.isFocused()) return;   // on écrit un message, pas une lettre
+            if (champChat.isFocused() || champMot.isFocused()) return;   // on écrit un texte, pas une lettre
             String c = e.getCharacter();
             if (c.length() == 1 && Character.isLetter(c.charAt(0))) jouer(c.charAt(0));
-            if (champChat.isFocused() || champMot.isFocused()) return;
         };
         rootPane.sceneProperty().addListener((obs, ancienne, scene) -> {
             if (scene != null) scene.addEventHandler(KeyEvent.KEY_TYPED, clavier);
