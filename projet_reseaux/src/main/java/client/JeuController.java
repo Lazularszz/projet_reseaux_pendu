@@ -8,11 +8,11 @@ import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
+import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyEvent;
@@ -34,6 +34,11 @@ public class JeuController implements EcouteurClient {
     @FXML private Label labelMot;
     @FXML private Label affichageErreurs;
     @FXML private ImageView imagePendu;
+    @FXML private ListView<String> listeChat;
+    @FXML private TextField champChat;
+    @FXML private HBox boiteSaisieChat;
+    private TextField champMot;
+    private Button boutonMot;
 
     private ClientReseau reseau;
     private final Map<Character, Button> boutons = new HashMap<>();
@@ -61,22 +66,37 @@ public class JeuController implements EcouteurClient {
         }
         activer(false);
 
-        // Barre du haut
-        Button sauver = new Button("Sauvegarder");
-        sauver.setOnAction(e -> reseau.sauvegarder());
-        Button abandon = new Button("Abandonner");
-        abandon.setOnAction(e -> reseau.abandonner());
-        Button menu = new Button("Menu");
-        menu.setOnAction(e -> retourMenu());
-        HBox haut = (HBox) rootPane.getTop();
-        haut.setSpacing(8);
+        // Menu déroulant
+        MenuButton actions = new MenuButton("☰ Partie");
+        MenuItem miSauver = new MenuItem("Sauvegarder");
+        MenuItem miAbandon = new MenuItem("Abandonner");
+        MenuItem miMenu = new MenuItem("Retour au menu");
+        miSauver.setOnAction(e -> reseau.sauvegarder());
+        miAbandon.setOnAction(e -> reseau.abandonner());
+        miMenu.setOnAction(e -> retourMenu());
+        actions.getItems().addAll(miSauver, miAbandon, new SeparatorMenuItem(), miMenu);
+
+        champMot = new TextField();
+        champMot.setPromptText("Proposer le mot entier…");
+        champMot.setPrefWidth(220);
+        champMot.setOnAction(e -> proposerMot());
+        boutonMot = new Button("Proposer");
+        boutonMot.setOnAction(e -> proposerMot());
+        champMot.setDisable(true);
+        boutonMot.setDisable(true);
+
+        HBox haut = new HBox(8);
         haut.setPadding(new Insets(8));
-        haut.getChildren().addAll(sauver, abandon, menu);
+        haut.setAlignment(Pos.CENTER_LEFT);
+        haut.getChildren().addAll(actions, champMot, boutonMot);
+        rootPane.setTop(haut);
 
         // Clavier : taper une lettre équivaut à cliquer sur le bouton
         clavier = e -> {
+            if (champChat.isFocused()) return;   // on écrit un message, pas une lettre
             String c = e.getCharacter();
             if (c.length() == 1 && Character.isLetter(c.charAt(0))) jouer(c.charAt(0));
+            if (champChat.isFocused() || champMot.isFocused()) return;
         };
         rootPane.sceneProperty().addListener((obs, ancienne, scene) -> {
             if (scene != null) scene.addEventHandler(KeyEvent.KEY_TYPED, clavier);
@@ -113,6 +133,32 @@ public class JeuController implements EcouteurClient {
         derniereLettre = b;
         lettresJouees.add(Character.toUpperCase(lettre));
         reseau.proposerLettre(lettre);
+    }
+
+    private void proposerMot() {
+        String mot = champMot.getText().trim();
+        if (mot.isEmpty() || !enJeu) return;
+        reseau.proposerMot(mot);
+        champMot.clear();
+    }
+
+    @FXML
+    private void envoyerChat() {
+        String texte = champChat.getText().trim();
+        if (texte.isEmpty() || partieTerminee) return;
+        reseau.envoyerChat(texte);
+        ajouterChat("Moi", texte);    // le serveur ne renvoie pas le message à son auteur
+        champChat.clear();
+    }
+
+    @Override
+    public void surChat(String auteur, String texte, boolean historique) {
+        Platform.runLater(() -> ajouterChat(auteur, texte));
+    }
+
+    private void ajouterChat(String auteur, String texte) {
+        listeChat.getItems().add(auteur + " : " + texte);
+        listeChat.scrollTo(listeChat.getItems().size() - 1);
     }
 
     // Retour au menu : une partie en cours est sauvegardée, elle reste reprenable
@@ -186,6 +232,10 @@ public class JeuController implements EcouteurClient {
         derniereLettre = null;
 
         boolean multi = !e.joueurs().isEmpty();
+        listeChat.setVisible(multi);
+        listeChat.setManaged(multi);
+        boiteSaisieChat.setVisible(multi);
+        boiteSaisieChat.setManaged(multi);
         boolean monTour = e.votreTour() == null || e.votreTour();   // solo : toujours mon tour
         enJeu = false;
         partieTerminee = false;
@@ -222,6 +272,9 @@ public class JeuController implements EcouteurClient {
             }
             default -> commentaire.setText("État inconnu : " + e.etat());
         }
+        boiteSaisieChat.setDisable(partieTerminee);   // le serveur refuse le chat après la fin
+        champMot.setDisable(!enJeu);     // seulement quand c'est mon tour
+        boutonMot.setDisable(!enJeu);
         activer(enJeu);
 
         // Chronomètre : seulement pendant une partie en cours
@@ -237,7 +290,7 @@ public class JeuController implements EcouteurClient {
 
     private void majChrono() {
         long s = Math.max(0, (echeanceMs - System.currentTimeMillis() + 999) / 1000);
-        affichageErreurs.setText(texteErreurs + "   |   Temps : " + s + " s");
+        affichageErreurs.setText(texteErreurs + "\n Temps : " + s + " s");
     }
 
     private String texteDuCoup(String resultat) {

@@ -3,6 +3,7 @@ package serveur;
 import metier.*;
 import metier.exceptions.PenduException;
 
+import javax.net.ssl.SSLServerSocketFactory;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -99,7 +100,7 @@ public class Serveur {
             }
         }, 1, 1, TimeUnit.SECONDS);
 
-        try (ServerSocket ecoute = new ServerSocket(port)) {
+        try (ServerSocket ecoute = SSLServerSocketFactory.getDefault().createServerSocket(port)) {
             System.out.println("Serveur du pendu en écoute sur le port " + port);
             while (true) {
                 Socket socket = ecoute.accept();

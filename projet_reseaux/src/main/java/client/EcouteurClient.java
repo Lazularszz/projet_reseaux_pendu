@@ -8,4 +8,5 @@ public interface EcouteurClient {
     void surEtat(EtatJeu etat);
     void surErreur(String code, String message);
     void surDeconnexion(String raison);
+    default void surChat(String auteur, String texte, boolean historique) { }
 }

@@ -13,14 +13,14 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<VBox alignment="TOP_CENTER" prefHeight="400.0" prefWidth="630.0" style="-fx-background-color: #7c9885;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="client.AccueilController">
+<VBox alignment="CENTER" prefHeight="450.0" prefWidth="680.0" style="-fx-background-color: #7c9885;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="client.AccueilController">
    <children>
       <Label contentDisplay="CENTER" prefHeight="65.0" prefWidth="212.0" text="Jeu du Pendu" textAlignment="CENTER" textFill="#efefd0">
          <font>
             <Font name="Comic Sans MS" size="34.0" />
          </font>
          <VBox.margin>
-            <Insets bottom="10.0" top="10.0" />
+            <Insets bottom="15.0" />
          </VBox.margin>
       </Label>
       <StackPane alignment="TOP_CENTER">
@@ -78,11 +78,11 @@
                                     <Insets top="25.0" />
                                  </VBox.margin>
                               </Button>
-                              <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0">
+                              <HBox alignment="CENTER">
                                  <children>
                                     <TextField fx:id="codeSalle" prefHeight="31.0" prefWidth="145.0">
                                        <HBox.margin>
-                                          <Insets top="5.0" />
+                                          <Insets />
                                        </HBox.margin>
                                     </TextField>
                                     <Button fx:id="boutonRejoindre" mnemonicParsing="false" onAction="#rejoindre" style="-fx-background-color: #a2c4d7;" text="Rejoindre" textFill="#5e7786">
@@ -90,12 +90,12 @@
                                           <Font name="Comic Sans MS Bold Italic" size="14.0" />
                                        </font>
                                        <HBox.margin>
-                                          <Insets left="2.0" top="5.0" />
+                                          <Insets />
                                        </HBox.margin>
                                     </Button>
                                  </children>
                                  <VBox.margin>
-                                    <Insets />
+                                    <Insets top="30.0" />
                                  </VBox.margin>
                               </HBox>
                            </children>
@@ -105,12 +105,12 @@
                         <Insets top="20.0" />
                      </VBox.margin>
                   </SplitPane>
-                  <Label fx:id="labelMessage1" alignment="CENTER" contentDisplay="CENTER" prefHeight="39.0" prefWidth="399.0" textAlignment="CENTER" textFill="#efefd0" wrapText="true">
+                  <Label fx:id="labelMessage1" alignment="CENTER" contentDisplay="CENTER" prefHeight="100.0" prefWidth="400.0" textAlignment="CENTER" textFill="#efefd0" wrapText="true">
                      <font>
                         <Font name="System Bold" size="13.0" />
                      </font>
                      <VBox.margin>
-                        <Insets bottom="5.0" top="20.0" />
+                        <Insets bottom="10.0" top="40.0" />
                      </VBox.margin>
                   </Label>
                </children>

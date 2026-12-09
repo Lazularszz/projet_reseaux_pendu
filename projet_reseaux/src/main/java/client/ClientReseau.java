@@ -9,6 +9,9 @@ import protocole.exceptions.InvalidMessageException;
 import protocole.Message;
 import protocole.TypeMessage;
 
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -46,8 +49,14 @@ public class ClientReseau implements AutoCloseable {
     // ===== Connexion =====
 
     // Ouvre seulement la socket : l'authentification est une étape séparée
+    //Adapté à la connection TLS
     public void connecter(String hote, int port) throws IOException {
-        socket = new Socket(hote, port);
+        SSLSocket s = (SSLSocket) SSLSocketFactory.getDefault().createSocket(hote, port);
+        SSLParameters params = s.getSSLParameters();
+        params.setEndpointIdentificationAlgorithm("HTTPS");   // vérifie que le certificat correspond à l'hôte
+        s.setSSLParameters(params);
+        s.startHandshake();                                   // échoue ici si le certificat est refusé
+        socket = s;
         out = new DataOutputStream(socket.getOutputStream());
         demarrerLecture(new DataInputStream(socket.getInputStream()));
     }
@@ -99,6 +108,11 @@ public class ClientReseau implements AutoCloseable {
                 payload("letter", String.valueOf(lettre).toLowerCase())));
     }
 
+    public void proposerMot(String mot) {
+        if (sessionId == null) return;
+        envoyer(new Message(TypeMessage.WORD, prochainId(), sessionId, payload("word", mot)));
+    }
+
     public void sauvegarder() {
         if (sessionId == null) return;
         envoyer(new Message(TypeMessage.SAVE, prochainId(), sessionId, null));
@@ -119,6 +133,11 @@ public class ClientReseau implements AutoCloseable {
         if (id == null) return;
         sessionId = id;
         envoyer(new Message(TypeMessage.RESUME, prochainId(), id, null));
+    }
+
+    public void envoyerChat(String texte) {
+        if (sessionId == null) return;
+        envoyer(new Message(TypeMessage.CHAT, prochainId(), sessionId, payload("text", texte)));
     }
 
     // ===== Réception =====
@@ -195,6 +214,11 @@ public class ClientReseau implements AutoCloseable {
                     reprenables = List.of();
                 }
                 l.surErreur(code, m.texte("message"));
+            }
+            case TypeMessage.CHAT_MESSAGE -> {
+                JsonNode p = m.getPayload();
+                l.surChat(p.path("from").asText(), p.path("text").asText(),
+                        p.path("history").asBoolean(false));
             }
             default -> { }   // ROOMS, CHAT_MESSAGE... : pas encore gérés par l'interface
         }
