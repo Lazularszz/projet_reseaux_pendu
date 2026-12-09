@@ -7,6 +7,7 @@ import protocole.Codec;
 import protocole.Framing;
 import protocole.Message;
 import protocole.TypeMessage;
+import protocole.Tls;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -69,8 +70,9 @@ public class ClientConsole {
     }
 
     private static void connecter() throws IOException {
-        Socket s = new Socket(hote, port);
+        Socket s = Tls.ouvrirClient(hote, port);
         socket = s;
+        if (Tls.actif()) System.out.println("[Connexion chiffrée par TLS]");
         out = new DataOutputStream(s.getOutputStream());
         demarrerLecture(s, new DataInputStream(s.getInputStream()));
     }

@@ -5,7 +5,7 @@ Tests manuels faits avec le jar tout-en-un, serveur et clients sur la même mach
 La saisie se mélange parfois avec les affichages asynchrones du serveur.
 
 Durée de tour du serveur : chronomètre désactivé (`"-Dpendu.tour=0"`) pour les tests 1 à 5, et 9 à 12,
-durée par défaut de 30 s pour le test 6, et `"-Dpendu.tour=5"` pour le test 7. Pour le test 8,  
+durée par défaut de 30 s pour les tests 6 et 13, et `"-Dpendu.tour=5"` pour le test 7. Pour le test 8,  
 le serveur est lancé avec `"-Dpendu.reprise=10" "-Dpendu.purge=2" "-Dpendu.tour=0"` : une session  
 déconnectée expire après 10 secondes, et la purge passe toutes les 2 secondes. L'affichage
 `Session : <id>` à la création d'une partie a été ajouté en cours de série : les tests 1 à 3
@@ -146,7 +146,7 @@ Mot : cha_ | état : PERDUE | erreurs : 7 (reste 0) | coup : PERDANT | mot compl
 
 Une session appartient à un compte. Bob ne peut pas reprendre celle d'Alice
 (`PLAYER_NOT_ALLOWED : Cette session n'est pas la vôtre`). Alice, elle, peut la reprendre depuis
-une autre connexion : la session est alors détachée de l'ancienne (section 7.5 du protocole), qui
+une autre connexion : la session est alors détachée de l'ancienne (section 8.5 du protocole), qui
 reçoit un dernier `STATE` puis `PLAYER_NOT_ALLOWED : Session non attachée à cette connexion` au
 coup suivant. Les `login Bob secret2` tapés par erreur montrent qu'un second `login` sur la même
 connexion est refusé (`INVALID_STATE`).
@@ -842,4 +842,53 @@ Charlie s'est reconnecté (`login`, `resume`) entre les deux salles.
 ```
 salles
 Salle YYRKFV | hôte : Charlie | joueurs : 1/2  (tapez 'join YYRKFV')
+```
+
+## Test 13 : chiffrement TLS
+
+### 13.1 Serveur et client en TLS
+
+```text
+PS> java "-Dpendu.tls=true" "-Dpendu.keystorepass=<mdp>" -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar serveur.Serveur
+[persistance] 3 partie(s) rechargée(s)
+Serveur du pendu en écoute sur le port 5000 (TLS)
+
+PS> java "-Dpendu.tls=true" -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole 127.0.0.1 5000
+[Connexion chiffrée par TLS]
+login Alice secret1
+Bienvenue Alice
+new
+Session : 12126de0-ec1b-48af-b48a-597c71b9113d
+Mot : ______ | état : EN_COURS | erreurs : 0 (reste 7) | temps : 30 s
+```
+
+### 13.2 Client en clair face à un serveur TLS
+
+Le client ne reçoit que des octets TLS : il les lit comme une longueur de message, la rejette, et la connexion est perdue.
+
+```text
+PS> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar client.ClientConsole 127.0.0.1 5000
+login Bob secret2
+[Connexion perdue : Taille de message invalide : 352518912 ; tapez 'reconnexion']
+```
+
+Côté serveur :
+
+```text
+[tls] connexion refusée : Unsupported or unrecognized SSL message
+```
+
+Un client en clair qui reste silencieux est coupé au bout de 10 secondes :
+
+```text
+[tls] connexion refusée : Read timed out
+```
+
+### 13.3 Serveur sans TLS
+
+```text
+PS> java -cp target/pendu-reseau-1.0-SNAPSHOT-tout-en-un.jar serveur.Serveur
+[persistance] 3 partie(s) rechargée(s)
+Serveur du pendu en écoute sur le port 5000
+[securite] TLS desactive : les mots de passe circulent en clair (activer avec -Dpendu.tls=true, voir README)
 ```
