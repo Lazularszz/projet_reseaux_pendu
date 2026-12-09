@@ -80,7 +80,6 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 - **Messages d'erreur bruts** : l'écran de jeu affiche « Erreur CODE : message » sans traduction.
 - **Écran de jeu bloqué** : si le chargement du menu échoue après un clic sur Menu, la partie est déjà désactivée et le joueur reste sur un écran inerte.
 - **Cosmétique** : le commentaire de `JeuController` cite `pendu0.png ... pendu7.png`, mais le code charge `pendu_N.png`.
-- **Historique du chat à la reprise** : l'historique est envoyé juste après le `STATE`, peut-être avant que l'écran de jeu soit devenu l'écouteur ; ces messages pourraient être perdus (à vérifier).
 - **Chat** : le message est affiché localement même si le serveur le refuse (`RATE_LIMITED`, message trop long).
 
 ## Limites connues
