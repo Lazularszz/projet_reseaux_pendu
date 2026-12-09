@@ -120,7 +120,9 @@ public class JeuController implements EcouteurClient {
     // Appelée par AccueilController : le serveur a déjà répondu, on affiche son état
     public void demarrer(ClientReseau reseau, EtatJeu initial) {
         this.reseau = reseau;
-        reseau.setEcouteur(this);
+        for (ClientReseau.MessageChat c : reseau.setEcouteurAvecChat(this)) {
+            ajouterChat(c.de(), c.texte());   // historique reçu avant l'ouverture de l'écran
+        }
         afficher(initial);
     }
 

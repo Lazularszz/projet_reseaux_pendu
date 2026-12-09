@@ -67,10 +67,26 @@ public class ClientReseau implements AutoCloseable {
     // Démonstration : le serveur traite le prochain coup, mais le client jette la réponse et coupe
     private volatile boolean reponsesPerdues;
 
+    // Chat : messages reçus depuis la dernière entrée dans une partie. Ils servent à l'écran de jeu,
+    // qui n'est pas encore l'écouteur quand le serveur envoie l'historique juste après le STATE.
+    public record MessageChat(String de, String texte, boolean historique) { }
+    private final Object verrouChat = new Object();
+    private final List<MessageChat> chatRecu = new ArrayList<>();
+    private volatile long requeteEntree;   // request_id du dernier NEW_GAME, JOIN_GAME ou RESUME demandé
+
     public ClientReseau() { }
 
     public void setEcouteur(EcouteurClient e) {
         this.ecouteur = e;
+    }
+
+    // Change d'écouteur et rend les messages de chat déjà reçus pour cette partie. Le verrou évite
+    // qu'un message soit perdu ou affiché deux fois pendant le changement.
+    public List<MessageChat> setEcouteurAvecChat(EcouteurClient e) {
+        synchronized (verrouChat) {
+            this.ecouteur = e;
+            return List.copyOf(chatRecu);
+        }
     }
 
     // ===== Connexion =====
@@ -140,7 +156,9 @@ public class ClientReseau implements AutoCloseable {
         ObjectNode p = JsonNodeFactory.instance.objectNode();
         p.put("players", nbJoueurs);
         if (publique) p.put("public", true);
-        envoyer(new Message(TypeMessage.NEW_GAME, prochainId(), null, p));
+        long id = prochainId();
+        requeteEntree = id;
+        envoyer(new Message(TypeMessage.NEW_GAME, id, null, p));
     }
 
     public void listerSalles() {
@@ -148,7 +166,9 @@ public class ClientReseau implements AutoCloseable {
     }
 
     public void rejoindre(String code) {
-        envoyer(new Message(TypeMessage.JOIN_GAME, prochainId(), null, payload("code", code)));
+        long id = prochainId();
+        requeteEntree = id;
+        envoyer(new Message(TypeMessage.JOIN_GAME, id, null, payload("code", code)));
     }
 
     public void proposerLettre(char lettre) {
@@ -181,7 +201,9 @@ public class ClientReseau implements AutoCloseable {
                 : (reprenables.isEmpty() ? null : reprenables.get(0));
         if (id == null) return;
         sessionId = id;
-        envoyer(new Message(TypeMessage.RESUME, prochainId(), id, null));
+        long requete = prochainId();
+        requeteEntree = requete;
+        envoyer(new Message(TypeMessage.RESUME, requete, id, null));
     }
 
     public void envoyerChat(String texte) {
@@ -232,6 +254,14 @@ public class ClientReseau implements AutoCloseable {
         if (m.getRequestId() != null
                 && (m.getType().equals(TypeMessage.STATE) || m.getType().equals(TypeMessage.ERROR))) {
             envoyees.remove(m.getRequestId());
+        }
+
+        // Réponse à l'entrée dans une partie : l'historique du chat va être renvoyé, on repart de zéro
+        if (m.getType().equals(TypeMessage.STATE) && m.getRequestId() != null
+                && m.getRequestId().longValue() == requeteEntree) {
+            synchronized (verrouChat) {
+                chatRecu.clear();
+            }
         }
 
         EcouteurClient l = ecouteur;   // lu une fois : il peut changer entre deux scènes
@@ -297,10 +327,15 @@ public class ClientReseau implements AutoCloseable {
             }
             case TypeMessage.CHAT_MESSAGE -> {
                 JsonNode p = m.getPayload();
-                l.surChat(p.path("from").asText(), p.path("text").asText(),
+                MessageChat c = new MessageChat(p.path("from").asText(), p.path("text").asText(),
                         p.path("history").asBoolean(false));
+                synchronized (verrouChat) {
+                    chatRecu.add(c);
+                    if (chatRecu.size() > 50) chatRecu.remove(0);
+                    EcouteurClient cible = ecouteur;
+                    if (cible != null) cible.surChat(c.de(), c.texte(), c.historique());
+                }
             }
-
             case TypeMessage.ROOMS -> {
                 List<SalleOuverte> salles = new ArrayList<>();
                 for (JsonNode s : m.getPayload().path("rooms")) {
