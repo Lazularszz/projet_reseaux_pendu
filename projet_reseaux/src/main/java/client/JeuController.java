@@ -46,6 +46,7 @@ public class JeuController implements EcouteurClient {
     private Button derniereLettre;
     private boolean enJeu;
     private boolean partieTerminee;
+    private EtatJeu dernierEtat;
 
     // Chronomètre affiché (décompte local, resynchronisé à chaque STATE)
     private Timeline chrono;
@@ -74,7 +75,14 @@ public class JeuController implements EcouteurClient {
         miSauver.setOnAction(e -> reseau.sauvegarder());
         miAbandon.setOnAction(e -> reseau.abandonner());
         miMenu.setOnAction(e -> retourMenu());
-        actions.getItems().addAll(miSauver, miAbandon, new SeparatorMenuItem(), miMenu);
+
+        // Démonstration de la reconnexion (à retirer si on ne veut pas les montrer)
+        MenuItem miCoupure = new MenuItem("Test : couper la connexion");
+        MenuItem miPerte = new MenuItem("Test : perdre la réponse du prochain coup");
+        miCoupure.setOnAction(e -> reseau.simulerCoupure());
+        miPerte.setOnAction(e -> reseau.armerPerteDeReponse());
+        actions.getItems().addAll(miSauver, miAbandon, new SeparatorMenuItem(), miMenu,
+                new SeparatorMenuItem(), miCoupure, miPerte);
 
         champMot = new TextField();
         champMot.setPromptText("Proposer le mot entier…");
@@ -217,9 +225,27 @@ public class JeuController implements EcouteurClient {
         });
     }
 
+    @Override
+    public void surReconnexion(String texte) {
+        Platform.runLater(() -> {
+            if (dernierEtat != null && !dernierEtat.etat().equals("EN_COURS")
+                    && !dernierEtat.etat().equals("EN_ATTENTE")) {
+                return;   // partie finie ou sauvegardée : rien à reprendre
+            }
+            enJeu = false;
+            chrono.stop();
+            activer(false);
+            champMot.setDisable(true);
+            boutonMot.setDisable(true);
+            listeChat.getItems().clear();   // l'historique du chat est renvoyé à la reprise
+            commentaire.setText(texte);
+        });
+    }
+
     // ===== Affichage =====
 
     private void afficher(EtatJeu e) {
+        dernierEtat = e;
         int max = e.erreurs() + e.restantes();
         texteErreurs = "Erreurs : " + e.erreurs() + " / " + max;
         afficherPendu(e.erreurs(), max);

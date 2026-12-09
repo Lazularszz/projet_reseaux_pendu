@@ -185,6 +185,23 @@ public class AccueilController implements EcouteurClient {
         });
     }
 
+    @Override
+    public void surReconnexion(String texte) {
+        Platform.runLater(() -> {
+            message(texte);
+            activerMenu(false);
+        });
+    }
+
+    @Override
+    public void surReconnecte() {
+        Platform.runLater(() -> {
+            demandeEnCours = false;   // une demande de partie perdue pendant la coupure est abandonnée
+            activerMenu(true);
+            message("Connexion rétablie.");
+        });
+    }
+
     // ===== Changement de scène =====
 
     private void ouvrirJeu(EtatJeu etatInitial) {
