@@ -148,6 +148,7 @@ public class AccueilController implements EcouteurClient {
             basculer(true);
             activerMenu(true);
             message("Bienvenue " + pseudonyme + " !");
+            actualiserSalles();
         });
     }
 
