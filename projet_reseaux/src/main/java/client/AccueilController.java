@@ -21,6 +21,7 @@ public class AccueilController implements EcouteurClient {
     @FXML private PasswordField champMotDePasse;
     @FXML private Label labelMessage;
     @FXML private TextField champHote, champPort;
+    @FXML private CheckBox caseTls;
     private volatile boolean connecte;   // la socket est ouverte (champs serveur verrouillés)
     @FXML private Button boutonCommencer, boutonInscrire;
 
@@ -59,6 +60,7 @@ public class AccueilController implements EcouteurClient {
         reseau.setEcouteur(this);
         champHote.setText(hote);
         champPort.setText(String.valueOf(port));
+        caseTls.setSelected(Boolean.getBoolean("pendu.tls"));   // coché si l'argument « tls » a été donné
         message("");
         activerConnexion(true);
     }
@@ -119,13 +121,17 @@ public class AccueilController implements EcouteurClient {
         }
         activerConnexion(false);
         message("Connexion au serveur…");
+        final boolean tls = caseTls.isSelected();
         Thread t = new Thread(() -> {
+            // Le mode TLS se choisit à la connexion : Tls.ouvrirClient lit cette propriété
+            System.setProperty("pendu.tls", String.valueOf(tls));
             try {
                 reseau.connecter(hote, port);
                 connecte = true;
                 Platform.runLater(() -> {
                     champHote.setDisable(true);
                     champPort.setDisable(true);
+                    caseTls.setDisable(true);
                     message("Vérification…");
                 });
                 envoyerIdentifiants(creation, pseudo, mdp);
@@ -226,6 +232,7 @@ public class AccueilController implements EcouteurClient {
                 // Pas encore authentifié : on peut corriger l'adresse et réessayer
                 champHote.setDisable(false);
                 champPort.setDisable(false);
+                caseTls.setDisable(false);
                 activerConnexion(true);
             } else {
                 activerConnexion(false);

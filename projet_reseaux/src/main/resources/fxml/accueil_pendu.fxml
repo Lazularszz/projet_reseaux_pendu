@@ -192,6 +192,7 @@
                                      </font>
                                  </Label>
                                  <TextField fx:id="champPort" prefWidth="70.0" />
+                                 <CheckBox fx:id="caseTls" mnemonicParsing="false" text="TLS" textFill="#efefd0" />
                              </children>
                              <VBox.margin>
                                  <Insets bottom="10.0" />
