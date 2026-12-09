@@ -20,6 +20,8 @@ public class AccueilController implements EcouteurClient {
     @FXML private TextField champPseudo;
     @FXML private PasswordField champMotDePasse;
     @FXML private Label labelMessage;
+    @FXML private TextField champHote, champPort;
+    private volatile boolean connecte;   // la socket est ouverte (champs serveur verrouillés)
     @FXML private Button boutonCommencer, boutonInscrire;
 
     // Vue menu
@@ -51,22 +53,14 @@ public class AccueilController implements EcouteurClient {
 
     // ===== Démarrage =====
 
-    // Appelée par AppPendu : ouvre la connexion au serveur
+    // Appelée par AppPendu : préremplit le serveur visé ; la connexion se fait au clic
     public void demarrer(ClientReseau reseau, String hote, int port) {
         this.reseau = reseau;
         reseau.setEcouteur(this);
-        activerConnexion(false);
-        message("Connexion au serveur…");
-        Thread t = new Thread(() -> {
-            try {
-                reseau.connecter(hote, port);
-                Platform.runLater(() -> { message(""); activerConnexion(true); });
-            } catch (IOException e) {
-                Platform.runLater(() -> message("Serveur injoignable : " + e.getMessage()));
-            }
-        }, "connexion");
-        t.setDaemon(true);
-        t.start();
+        champHote.setText(hote);
+        champPort.setText(String.valueOf(port));
+        message("");
+        activerConnexion(true);
     }
 
     // Appelée par JeuController au retour au menu : on est déjà authentifié
@@ -100,8 +94,53 @@ public class AccueilController implements EcouteurClient {
             message("Pseudo et mot de passe obligatoires.");
             return;
         }
+        if (connecte) {
+            activerConnexion(false);
+            message("Vérification…");
+            envoyerIdentifiants(creation, pseudo, mdp);
+            return;
+        }
+        // Première connexion : on lit le serveur dans les champs
+        String saisie = champHote.getText().trim();
+        // [::1] est accepté : les crochets ne font pas partie de l'adresse
+        final String hote = (saisie.startsWith("[") && saisie.endsWith("]"))
+                ? saisie.substring(1, saisie.length() - 1) : saisie;
+        if (hote.isEmpty()) {
+            message("Adresse du serveur obligatoire.");
+            return;
+        }
+        final int port;
+        try {
+            port = Integer.parseInt(champPort.getText().trim());
+            if (port < 1 || port > 65535) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            message("Port invalide (1 à 65535).");
+            return;
+        }
         activerConnexion(false);
-        message("Vérification…");
+        message("Connexion au serveur…");
+        Thread t = new Thread(() -> {
+            try {
+                reseau.connecter(hote, port);
+                connecte = true;
+                Platform.runLater(() -> {
+                    champHote.setDisable(true);
+                    champPort.setDisable(true);
+                    message("Vérification…");
+                });
+                envoyerIdentifiants(creation, pseudo, mdp);
+            } catch (IOException e) {
+                Platform.runLater(() -> {
+                    message("Serveur injoignable : " + e.getMessage());
+                    activerConnexion(true);
+                });
+            }
+        }, "connexion");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void envoyerIdentifiants(boolean creation, String pseudo, String mdp) {
         if (creation) reseau.inscrire(pseudo, mdp);
         else reseau.connexion(pseudo, mdp);
     }
@@ -180,9 +219,17 @@ public class AccueilController implements EcouteurClient {
     @Override
     public void surDeconnexion(String raison) {
         Platform.runLater(() -> {
+            connecte = false;
             message(raison);
-            activerConnexion(false);
             activerMenu(false);
+            if (!menuAffiche) {
+                // Pas encore authentifié : on peut corriger l'adresse et réessayer
+                champHote.setDisable(false);
+                champPort.setDisable(false);
+                activerConnexion(true);
+            } else {
+                activerConnexion(false);
+            }
         });
     }
 
