@@ -39,10 +39,10 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   dépassement compte une erreur, à deux le joueur perd son tour (`PartieMulti`). Une tâche du
   serveur vérifie les délais chaque seconde, et le `STATE` contient `time_left`. Un coup arrivé
   après l'échéance reçoit `TIMEOUT`.
-- **Rejeu après reprise** (client console) : les requêtes `LETTER`, `WORD`, `SAVE`, et `QUIT` restées sans
+- **Rejeu après reprise** (console et interface) : les requêtes `LETTER`, `WORD`, `SAVE`, et `QUIT` restées sans
   réponse sont renvoyées avec leur `request_id` après `LOGIN` et `RESUME` (commande `reconnexion`).
   Le serveur ne les applique qu'une fois. La commande `perdre <lettre>` simule une réponse perdue
-  pour la démonstration. L'interface graphique n'a pas ce rejeu.
+  pour la démonstration. L'interface graphique le fait aussi (`ClientReseau.reconnecter`).
 - **Forfait notifié** : à l'expiration d'une session, `Partie.expirer` notifie l'adversaire connecté.
   Les propriétés `pendu.reprise` et `pendu.purge` raccourcissent les délais pour les tests.
 - **Abandon** : `QUIT` (commande console `abandonner`). `Partie.abandonner` termine la partie à
@@ -61,7 +61,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   `RESUME` (`history: true`). `CHAT_OK` renvoie `delivered`. Limitation de débit par connexion
   dans `ClientHandler` (`RATE_LIMITED`). Non dédoublonné par `request_id`.
 - **Persistance des parties** : `DepotParties` écrit toutes les parties et leurs sessions dans `parties.json` (écriture atomique par un thread dédié, déclenchée par `Partie.changer`). `GestionnaireParties` recharge le fichier au démarrage, toutes les sessions revenant déconnectées, et ce que la purge retire de la mémoire est retiré du fichier. La mémoire des réponses par `request_id` est conservée, donc l'idempotence survit au redémarrage. La mémoire des réponses a son propre verrou dans `Session` pour éviter un blocage avec le thread de sauvegarde.
-- **Interface graphique** : connexion et inscription, menu (partie solo, création d'une partie à deux avec affichage du code, rejoindre par code, reprise), écran de jeu avec clavier, image du pendu, chronomètre resynchronisé à chaque `STATE`, saisie du mot entier, chat dans les parties à deux, menu déroulant « Partie » (Sauvegarder, Abandonner, Retour au menu). Les `STATE` envoyés spontanément par le serveur (coup de l'adversaire, arrivée du second joueur, fin de partie) sont affichés. Le TLS s'active par un troisième argument (`tls`).
+- **Interface graphique** : connexion et inscription, menu (partie solo, création d'une partie à deux avec affichage du code, rejoindre par code, reprise), écran de jeu avec clavier, image du pendu, chronomètre resynchronisé à chaque `STATE`, saisie du mot entier, chat dans les parties à deux, menu déroulant « Partie » (Sauvegarder, Abandonner, Retour au menu). Les `STATE` envoyés spontanément par le serveur (coup de l'adversaire, arrivée du second joueur, fin de partie) sont affichés. Le TLS s'active par un troisième argument (`tls`). Liste et création de salles publiques, reconnexion automatique (30 essais espacés de 2 s) avec rejeu des requêtes sans réponse.
 - **TLS facultatif** : classe `protocole.Tls` (sockets en clair ou TLS selon `-Dpendu.tls`, keystore et truststore PKCS12, handshake dans le thread du client avec un délai de 10 s). Certificat auto-signé épinglé côté client, donc pas de vérification du nom d'hôte. Le serveur avertit au démarrage quand le TLS est désactivé.
 
 ## Restant à faire
@@ -70,15 +70,11 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
   et les formats de messages, la machine à états, la gestion des erreurs, la gestion des sessions et des 
   déconnexions, ainsi que les principaux choix techniques et leur justification. `PROTOCOLE.md` répond
   en grande partie à toutes ces questions, mais un compte rendu PDF serait bien plus avenant.
-- **Interface graphique, fonctionnalités absentes** :
-    - liste des salles publiques (`LIST_ROOMS` / `ROOMS`) : une partie créée depuis l'interface est toujours privée ;
-    - reconnexion automatique après une coupure : il faut relancer l'application et se reconnecter.
 
 ## Défauts connus de l'interface graphique
 
 - **Menu pendant une partie à deux** : le bouton Menu sauvegarde la partie (`SAVE`) sans demander confirmation. L'adversaire passe en `EN_ATTENTE` jusqu'à la reprise, ce qui est le comportement prévu, mais un clic accidentel le bloque. Une confirmation serait préférable.
 - **Abandonner** : aucune confirmation avant l'envoi de `QUIT`, qui fait perdre la partie immédiatement.
-- **Vidage de `reprenables`** : sur `UNKNOWN_SESSION` ou `TIMEOUT`, `ClientReseau` vide toute la liste des parties reprenables, pas seulement la partie concernée.
 - **Reprise après le menu** : après un retour au menu, la liste `reprenables` n'est pas mise à jour. Le bouton Reprendre ne propose que la dernière partie jouée, jusqu'à la prochaine connexion.
 - **Erreur affichée pour une autre action** : `JeuController.surErreur` réactive la dernière lettre pour toute erreur, même si elle ne vient pas d'une lettre (par exemple `SAVE` refusé).
 - **Messages d'erreur bruts** : l'écran de jeu affiche « Erreur CODE : message » sans traduction.

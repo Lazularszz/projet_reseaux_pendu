@@ -49,7 +49,7 @@ Le chiffrement est une couche facultative sous le protocole, choisie au lancemen
 
 Un champ inconnu est ignoré. Un champ obligatoire absent ou d'un mauvais type donne `INVALID_MESSAGE`.
 
-Numérotation de `request_id` : pour les requêtes portant sur une session (`LETTER`, `WORD`, `SAVE`, `QUIT`, `CHAT`), il est strictement croissant. Pour `REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `RESUME` et `LIST_ROOMS`, il est unique dans la connexion. Un client qui se reconnecte ne doit pas réutiliser, pour une requête différente, un `request_id` que le serveur a déjà mémorisé pour la même session : le client console part de l'heure courante en millisecondes, ce qui évite toute collision (voir section 9).
+Numérotation de `request_id` : pour les requêtes portant sur une session (`LETTER`, `WORD`, `SAVE`, `QUIT`, `CHAT`), il est strictement croissant. Pour `REGISTER`, `LOGIN`, `NEW_GAME`, `JOIN_GAME`, `RESUME` et `LIST_ROOMS`, il est unique dans la connexion. Un client qui se reconnecte ne doit pas réutiliser, pour une requête différente, un `request_id` que le serveur a déjà mémorisé pour la même session : les clients (console et graphique) partent de l'heure courante en millisecondes, ce qui évite toute collision (voir section 9).
 
 ## 5. Messages
 
@@ -376,7 +376,7 @@ Règle : chaque requête modifiante sur une session (`LETTER`, `WORD`, `SAVE` et
 - Requête avec un `request_id` déjà traité : le serveur **n'applique pas l'opération une deuxième fois** et renvoie la réponse mémorisée, à l'identique.
 - Requête avec un nouveau `request_id` : traitement normal.
 
-Procédure côté client après une coupure : se reconnecter, envoyer `LOGIN` puis `RESUME`, puis **renvoyer la dernière requête sans réponse avec le même `request_id`**. Si elle avait été traitée, le client reçoit la réponse mémorisée. Sinon, elle est traitée maintenant. Le client console l'implémente : il garde les requêtes `LETTER`, `WORD`, `SAVE` et `QUIT` jusqu'à leur réponse, et les rejoue après la reprise (commande `reconnexion`, avec `perdre <lettre>` pour simuler une réponse perdue).
+Procédure côté client après une coupure : se reconnecter, envoyer `LOGIN` puis `RESUME`, puis **renvoyer la dernière requête sans réponse avec le même `request_id`**. Si elle avait été traitée, le client reçoit la réponse mémorisée. Sinon, elle est traitée maintenant. Le client console et l'interface graphique l'implémentent : ils gardent les requêtes `LETTER`, `WORD`, `SAVE` et `QUIT` jusqu'à leur réponse, et les rejouent après la reprise (console : commande `reconnexion`, avec `perdre <lettre>` pour simuler une réponse perdue ; interface : reconnexion automatique, avec les entrées « Test : ... » du menu Partie).
 
 Les autres requêtes se renvoient sans danger : `LOGIN` et `RESUME` n'ont pas d'effet de bord ; renvoyer un `REGISTER` déjà traité donne `USER_EXISTS`, et le client doit alors faire un `LOGIN`.
 
@@ -399,7 +399,7 @@ Deux tâches périodiques tournent côté serveur : la vérification des délais
 
 ## 12. Sécurité et limites
 
-- **Sans TLS, le mot de passe circule en clair** entre le client et le serveur : seul son stockage est protégé (section 8.2). Avec le TLS (section 3), il est chiffré dans le transport. Le TLS est facultatif.
+- **Sans TLS, le mot de passe circule en clair** entre le client et le serveur : seul son stockage est protégé (section 8.2). Avec le TLS (section 3), il est chiffré dans le transport. Le TLS est facultatif. 
 - Le délai après un échec d'authentification est propre à la connexion : se reconnecter remet le compteur à zéro.
 - Le `session_id` n'est pas secret : la sécurité d'une session repose sur la propriété du compte (section 8.2).
 - Si deux joueurs restent connectés sans jouer, le tour alterne indéfiniment à chaque délai dépassé.
