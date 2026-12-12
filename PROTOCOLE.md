@@ -403,3 +403,4 @@ Deux tâches périodiques tournent côté serveur : la vérification des délais
 - Le délai après un échec d'authentification est propre à la connexion : se reconnecter remet le compteur à zéro.
 - Le `session_id` n'est pas secret : la sécurité d'une session repose sur la propriété du compte (section 8.2).
 - Si deux joueurs restent connectés sans jouer, le tour alterne indéfiniment à chaque délai dépassé.
+- **Distribution des certificats** : pas d'autorité de certification. Le client n'accepte que les certificats de son truststore (section 3) ; transmettre `serveur.cer` aux clients est à la charge de l'administrateur, et le certificat se renouvelle à la main.

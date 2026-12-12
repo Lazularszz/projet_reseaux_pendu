@@ -84,7 +84,7 @@ tient en plus un index des parties par code, et la purge retire ce code. Le comp
 
 ## Limites connues
 
-- **TLS facultatif** : sans `-Dpendu.tls=true`, le mot de passe circule en clair sur le réseau (le serveur l'indique au démarrage). Le certificat est auto-signé, valable 365 jours, sans autorité de certification ni renouvellement automatique.
+- **TLS facultatif** : sans `-Dpendu.tls=true`, le mot de passe circule en clair sur le réseau (le serveur l'indique au démarrage). Le certificat est auto-signé, valable 365 jours, sans autorité de certification ni renouvellement automatique. Les certificats ne sont pas distribués par le protocole : l'administrateur du serveur doit transmettre `serveur.cer` à chaque client, qui l'ajoute à son `client.p12`.
 - Le délai après un échec de connexion est propre à la connexion : se reconnecter remet le compteur à zéro.
 - Les parties sont recopiées dans `parties.json` à chaque changement et rechargées au démarrage. Un arrêt brutal peut perdre les dernières dizaines de millisecondes. Le fichier contient les mots en clair, et il est créé dans le dossier de lancement du serveur (comme `comptes.json`).
 - `comptes.json` est créé dans le dossier de lancement du serveur : lancé ailleurs, le serveur ne voit
