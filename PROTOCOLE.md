@@ -22,7 +22,7 @@ Réception : lire exactement 4 octets (`readFully`), puis exactement N octets. U
 
 ## 3. Chiffrement du transport (TLS)
 
-Le chiffrement est une couche facultative sous le protocole, choisie au lancement du serveur.
+Le chiffrement est une couche facultative sous le protocole, choisie au lancement du serveur. Ce caractère facultatif est voulu : sans TLS, le trafic reste lisible dans une capture réseau (Wireshark), ce qui permet de vérifier le format des messages et le framing décrits dans ce document. Il est recommandé de l'activer en usage réel.
 
 - **Messages inchangés** : le JSON et le framing (4 octets de longueur) sont identiques avec ou sans TLS. Le TLS n'ajoute aucun type de message ni code d'erreur.
 - **Un seul mode par serveur**, sur le même port (5000) : un serveur écoute soit en clair, soit en TLS. Un client doit utiliser le même mode.
@@ -399,7 +399,7 @@ Deux tâches périodiques tournent côté serveur : la vérification des délais
 
 ## 12. Sécurité et limites
 
-- **Sans TLS, le mot de passe circule en clair** entre le client et le serveur : seul son stockage est protégé (section 8.2). Avec le TLS (section 3), il est chiffré dans le transport. Le TLS est facultatif. 
+- **Sans TLS, le mot de passe circule en clair** entre le client et le serveur : seul son stockage est protégé (section 8.2). Avec le TLS (section 3), il est chiffré dans le transport. Le TLS est facultatif par choix (observation du protocole, tests sans certificat) mais recommandé ; le serveur avertit au démarrage quand il est désactivé. 
 - Le délai après un échec d'authentification est propre à la connexion : se reconnecter remet le compteur à zéro.
 - Le `session_id` n'est pas secret : la sécurité d'une session repose sur la propriété du compte (section 8.2).
 - Si deux joueurs restent connectés sans jouer, le tour alterne indéfiniment à chaque délai dépassé.

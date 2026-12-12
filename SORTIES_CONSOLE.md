@@ -846,6 +846,8 @@ Salle YYRKFV | hôte : Charlie | joueurs : 1/2  (tapez 'join YYRKFV')
 
 ## Test 13 : chiffrement TLS
 
+Le TLS est facultatif par choix de conception : sans lui, le protocole reste lisible dans une capture réseau (Wireshark) et les tests ne demandent aucun certificat. Il est recommandé en usage réel. Le serveur et ses clients doivent être dans le même mode (13.2), et un serveur sans TLS le signale à chaque démarrage (13.3).
+
 ### 13.1 Serveur et client en TLS
 
 ```text
